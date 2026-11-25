@@ -14,6 +14,7 @@ import { BuscarDniService } from '../../services/buscar-dni.service';
 import { PersonasService } from '../../services/personas.service';
 import { ClienteService } from '../../services/cliente.service';
 import { AuthService } from '../../services/auth.service';
+import { EmpleadoService } from '../../services/empleado.service';
 import { Product } from '../../models/product';
 
 export interface PosCartItem {
@@ -43,6 +44,7 @@ export class PosComponent implements OnInit, OnDestroy {
   // Información de Terminal / Kiosko
   currentUserName: string = 'Cajero';
   isFullscreen: boolean = false;
+  empleadoId: number = 0; // ID del empleado logueado (se obtiene del JWT vía backend)
 
   // Catálogo & Búsqueda
   productos: Product[] = [];
@@ -80,6 +82,7 @@ export class PosComponent implements OnInit, OnDestroy {
     private personasService: PersonasService,
     private clienteService: ClienteService,
     private authService: AuthService,
+    private empleadoService: EmpleadoService,
     private router: Router,
     private toastr: ToastrService
   ) { }
@@ -90,6 +93,21 @@ export class PosComponent implements OnInit, OnDestroy {
         this.currentUserName = user.nombreusuario;
       }
     });
+
+    // Obtener idusuario del JWT y buscar el empleado correspondiente
+    const userToken = this.authService.getUserFromToken();
+    const idusuario = userToken?.jti ? Number(userToken.jti) : null;
+    if (idusuario) {
+      this.empleadoService.getByUsuarioId(idusuario).subscribe({
+        next: (emp: any) => {
+          if (emp?.idempleado) {
+            this.empleadoId = emp.idempleado;
+          }
+        },
+        error: (err: any) => console.warn('No se encontró empleado para el usuario:', err)
+      });
+    }
+
     this.setupSearch();
     this.cargarCatalogo();
   }
@@ -415,7 +433,7 @@ export class PosComponent implements OnInit, OnDestroy {
           costoventa: total,
           costoVenta: total,
           cliente: { idcliente: this.clienteId },
-          empleado: { idempleado: 1 },
+          empleado: { idempleado: this.empleadoId > 0 ? this.empleadoId : 1 },
           tipoComprobante: { idtipocomprobante: 3 },
           tipocomprobante: { idtipocomprobante: 3 }
         };

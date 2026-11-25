@@ -17,6 +17,8 @@ import { TicketService } from '../../../services/ticket.service';
 import { ToastrService } from 'ngx-toastr';
 import { Producto } from '../../../models/producto';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '../../../services/auth.service';
+import { EmpleadoService } from '../../../services/empleado.service';
 
 @Component({
   selector: 'app-modal-ventas',
@@ -30,6 +32,7 @@ import { forkJoin } from 'rxjs';
 })
 export class ModalVentasComponent implements OnInit {
   idcliente: number = 4; // Por defecto Cliente Genérico / Anónimo (idcliente 4)
+  empleadoId: number = 0; // Se resuelve al inicializar
   dni: string = '';
   persona: Persona[] = [];
   ventas: Venta[] = [];
@@ -57,7 +60,9 @@ export class ModalVentasComponent implements OnInit {
     private detalleventaservice: DetalleVentaService,
     private productoservice: ProductoService,
     private ticketService: TicketService,
-    private toastr: ToastrService
+    private toastr: ToastrService,
+    private authService: AuthService,
+    private empleadoService: EmpleadoService
   ) {
     this.prodDetalle = data || [];
     this.totalVenta = this.prodDetalle.reduce((sum, item) => sum + item.subTotal, 0);
@@ -67,6 +72,19 @@ export class ModalVentasComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Obtener idusuario del JWT y buscar el empleado correspondiente
+    const userToken = this.authService.getUserFromToken();
+    const idusuario = userToken?.jti ? Number(userToken.jti) : null;
+    if (idusuario) {
+      this.empleadoService.getByUsuarioId(idusuario).subscribe({
+        next: (emp: any) => {
+          if (emp?.idempleado) {
+            this.empleadoId = emp.idempleado;
+          }
+        },
+        error: (err: any) => console.warn('No se encontró empleado para el usuario:', err)
+      });
+    }
     // Inicializa listo para venta rápida
     this.habilitarBotones = true;
   }
@@ -216,7 +234,7 @@ export class ModalVentasComponent implements OnInit {
           subtotal: this.subtotal,
           costoventa: this.totalVenta,
           cliente: { idcliente: clienteIdFinal },
-          empleado: { idempleado: 1 },
+          empleado: { idempleado: this.empleadoId > 0 ? this.empleadoId : 1 },
           tipoComprobante: { idtipocomprobante: tipoComprobanteId },
         };
 

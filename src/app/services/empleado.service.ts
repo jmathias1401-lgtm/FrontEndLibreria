@@ -25,6 +25,10 @@ export class EmpleadoService {
     return this.http.get<any>(`${this.baseUrl}?page=1&xpage=100&idempleado=${id}`);
   }
 
+  getByUsuarioId(idusuario: number) {
+    return this.http.get<any>(`${this.baseUrl}/by-usuario/${idusuario}`);
+  }
+
   eliminar(id: number) {
     return this.http.delete(`${this.baseUrl}/${id}`);
   }
