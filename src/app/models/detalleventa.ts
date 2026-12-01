@@ -15,6 +15,7 @@ export interface DetalleVenta {
     descuentounidad: number;
     descuentoUnidad?: number;
     total: number;
+    unidadesDevueltas?: number;
 }
 
 export interface DetalleVentaList {

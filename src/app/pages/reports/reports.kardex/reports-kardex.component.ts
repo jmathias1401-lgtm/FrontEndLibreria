@@ -75,7 +75,7 @@ export class ReportsKardexComponent implements OnInit {
 
       if (tipo === 'SALIDA' || tipo === 'MERMA' || tipo === 'VENTA' || (tipo === 'CONTEO' && m.stockNuevo < m.stockAnterior)) {
         salidas += cant > 0 ? cant : Math.abs(m.stockNuevo - m.stockAnterior);
-      } else if (tipo === 'ENTRADA' || tipo === 'COMPRA' || (tipo === 'CONTEO' && m.stockNuevo > m.stockAnterior)) {
+      } else if (tipo === 'ENTRADA' || tipo === 'COMPRA' || tipo === 'EXTORNO' || (tipo === 'CONTEO' && m.stockNuevo > m.stockAnterior)) {
         entradas += cant > 0 ? cant : Math.abs(m.stockNuevo - m.stockAnterior);
       }
 

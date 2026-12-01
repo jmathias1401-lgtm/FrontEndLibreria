@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { EmpleadoRendimientoDto, VentasService } from '../../../services/ventas.service';
+import { EmpleadoRendimientoDto, ExtornoRequest, VentasService } from '../../../services/ventas.service';
 import { EmpleadoService } from '../../../services/empleado.service';
 import { Empleado } from '../../../models/empleado';
 import { DetalleVentaService } from '../../../services/detalleventa.service';
@@ -7,6 +7,7 @@ import { Venta, ventaList } from '../../../models/venta.model';
 import { DetalleVenta, DetalleVentaList } from '../../../models/detalleventa';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ToastrService } from 'ngx-toastr';
 import { TicketService } from '../../../services/ticket.service';
 import { AuthService } from '../../../services/auth.service';
 import { PaginateComponent } from '../../../shared/paginate/paginate.component';
@@ -23,6 +24,25 @@ export class ReportsComponent implements OnInit {
   // Modo de vista: Transacciones detalladas o Rendimiento e Incentivos
   vistaReporte: 'TRANSACCIONES' | 'INCENTIVOS' = 'TRANSACCIONES';
   puedeVerIncentivos: boolean = false;
+  puedeExtornar: boolean = false;
+  usuarioActual: string = 'Administrador';
+
+  // Estado del Modal de Extorno / Devolución
+  mostrarModalExtorno: boolean = false;
+  cargandoItemsExtorno: boolean = false;
+  procesandoExtorno: boolean = false;
+  ventaExtorno: any = null;
+  itemsExtorno: Array<{
+    idDetalleVenta: number;
+    nombre: string;
+    vendidas: number;
+    yaDevueltas: number;
+    disponibles: number;
+    precioEfectivo: number;
+    cantidadDevolver: number;
+  }> = [];
+  motivoExtornoSelect: string = 'Cambio / Canje de producto';
+  motivoExtornoDetalle: string = '';
 
   empleados: Empleado[] = [];
   selectedEmpleadoId: number = 0;
@@ -142,7 +162,8 @@ export class ReportsComponent implements OnInit {
     private detalleVentaService: DetalleVentaService,
     private ticketService: TicketService,
     private empleadoService: EmpleadoService,
-    private authService: AuthService
+    private authService: AuthService,
+    private toastr: ToastrService
   ) { }
 
   ngOnInit(): void {
@@ -160,17 +181,21 @@ export class ReportsComponent implements OnInit {
       try {
         const payload = JSON.parse(atob(token.split('.')[1]));
         const cargoId = payload?.idcargo || payload?.cargo?.idcargo;
-        // El rol VENDEDOR (idcargo = 2) no tiene acceso al reporte de rendimiento e incentivos
+        this.usuarioActual = payload?.nombreusuario || payload?.sub || 'Administrador';
+        // El rol VENDEDOR (idcargo = 2) no tiene acceso a rendimiento/incentivos ni a extornos
         this.puedeVerIncentivos = (cargoId !== 2);
+        this.puedeExtornar = (cargoId !== 2);
         if (!this.puedeVerIncentivos) {
           this.vistaReporte = 'TRANSACCIONES';
         }
       } catch (e) {
         console.error('Error al decodificar token en ReportsComponent:', e);
         this.puedeVerIncentivos = false;
+        this.puedeExtornar = false;
       }
     } else {
       this.puedeVerIncentivos = false;
+      this.puedeExtornar = false;
     }
   }
 
@@ -347,8 +372,10 @@ export class ReportsComponent implements OnInit {
     let monto = 0;
     let subtotal = 0;
     let igv = 0;
+    let cantActivas = 0;
 
     this.filteredVentas.forEach((v: any) => {
+      if (v.estadoVenta === 'EXTORNADO') return;
       const tot = Number(v.costoventa) || 0;
       const sub = Number(v.subtotal) || (tot / 1.18);
       const imp = Number(v.igv) || (tot - sub);
@@ -356,15 +383,15 @@ export class ReportsComponent implements OnInit {
       monto += tot;
       subtotal += sub;
       igv += imp;
+      cantActivas++;
     });
 
-    const cant = this.filteredVentas.length;
     this.resumenPeriodo = {
       totalMonto: monto,
-      totalComprobantes: cant,
+      totalComprobantes: cantActivas,
       totalSubtotal: subtotal,
       totalIgv: igv,
-      ticketPromedio: cant > 0 ? (monto / cant) : 0
+      ticketPromedio: cantActivas > 0 ? (monto / cantActivas) : 0
     };
   }
 
@@ -632,5 +659,147 @@ export class ReportsComponent implements OnInit {
     const clienteNombre = cliente ? `${cliente.nombre || ''} ${cliente.paterno || ''} ${cliente.materno || ''}`.trim() : 'PÚBLICO GENERAL';
     const ticketHTML = this.ticketService.createTicketHTML(venta, detalles, clienteNombre || 'PÚBLICO GENERAL', 'REIMPRESIÓN DE TICKET');
     this.ticketService.printDirect(ticketHTML);
+  }
+
+  // --- GESTIÓN DE EXTORNO / DEVOLUCIÓN DE VENTA ---
+  abrirModalExtorno(venta: any): void {
+    if (!this.puedeExtornar) {
+      this.toastr.error('No tiene permisos para extornar ventas.');
+      return;
+    }
+    if (venta.estadoVenta === 'EXTORNADO') {
+      this.toastr.info('Esta venta ya fue extornada en su totalidad.');
+      return;
+    }
+
+    this.ventaExtorno = venta;
+    this.motivoExtornoSelect = 'Cambio / Canje de producto';
+    this.motivoExtornoDetalle = '';
+    this.itemsExtorno = [];
+    this.mostrarModalExtorno = true;
+
+    const ventaId = venta.idventa;
+    if (this.detallesVenta[ventaId]) {
+      this.prepararItemsExtorno(this.detallesVenta[ventaId]);
+    } else {
+      this.cargandoItemsExtorno = true;
+      this.detalleVentaService.getDetallesPorVenta(ventaId).subscribe({
+        next: (response: DetalleVentaList) => {
+          this.detallesVenta[ventaId] = response.list || [];
+          this.prepararItemsExtorno(this.detallesVenta[ventaId]);
+          this.cargandoItemsExtorno = false;
+        },
+        error: () => {
+          this.cargandoItemsExtorno = false;
+          this.toastr.error('No se pudieron cargar los productos de la venta.');
+        }
+      });
+    }
+  }
+
+  private prepararItemsExtorno(detalles: DetalleVenta[]): void {
+    this.itemsExtorno = (detalles || []).map(d => {
+      const vendidas = Number(d.unidades) || 0;
+      const yaDevueltas = Number(d.unidadesDevueltas) || 0;
+      const disponibles = Math.max(0, vendidas - yaDevueltas);
+      const totalLinea = Number(d.total) || ((Number(d.costounidad) || 0) * vendidas);
+      const precioEfectivo = vendidas > 0 ? (totalLinea / vendidas) : (Number(d.costounidad) || 0);
+
+      return {
+        idDetalleVenta: d.iddetalleventa || d.idDetalleVenta || 0,
+        nombre: d.producto?.nombre || 'Producto',
+        vendidas,
+        yaDevueltas,
+        disponibles,
+        precioEfectivo,
+        cantidadDevolver: 0
+      };
+    });
+  }
+
+  cerrarModalExtorno(): void {
+    this.mostrarModalExtorno = false;
+    this.ventaExtorno = null;
+    this.itemsExtorno = [];
+    this.procesandoExtorno = false;
+    this.cargandoItemsExtorno = false;
+  }
+
+  devolverTodoExtorno(): void {
+    this.itemsExtorno.forEach(item => {
+      item.cantidadDevolver = item.disponibles;
+    });
+  }
+
+  onCambioCantidadExtorno(item: any): void {
+    let val = Math.floor(Number(item.cantidadDevolver) || 0);
+    if (val < 0) val = 0;
+    if (val > item.disponibles) val = item.disponibles;
+    item.cantidadDevolver = val;
+  }
+
+  get totalUnidadesDevolver(): number {
+    return this.itemsExtorno.reduce((acc, item) => acc + (Number(item.cantidadDevolver) || 0), 0);
+  }
+
+  get montoEstimadoExtorno(): number {
+    const devuelveTodoDisponible = this.itemsExtorno.length > 0 &&
+      this.itemsExtorno.every(i => (Number(i.cantidadDevolver) || 0) === i.disponibles) &&
+      this.itemsExtorno.some(i => i.disponibles > 0);
+
+    if (devuelveTodoDisponible && this.ventaExtorno) {
+      return Number(this.ventaExtorno.costoventa) || 0;
+    }
+
+    const suma = this.itemsExtorno.reduce(
+      (acc, item) => acc + ((Number(item.cantidadDevolver) || 0) * item.precioEfectivo),
+      0
+    );
+    return Number(suma.toFixed(2));
+  }
+
+  confirmarExtorno(): void {
+    if (!this.ventaExtorno || this.procesandoExtorno) return;
+
+    const itemsSeleccionados = this.itemsExtorno
+      .filter(i => (Number(i.cantidadDevolver) || 0) > 0 && i.idDetalleVenta > 0)
+      .map(i => ({
+        idDetalleVenta: i.idDetalleVenta,
+        cantidadDevolver: Number(i.cantidadDevolver)
+      }));
+
+    if (itemsSeleccionados.length === 0) {
+      this.toastr.warning('Indique al menos 1 unidad para devolver.');
+      return;
+    }
+
+    const motivoFinal = this.motivoExtornoDetalle.trim()
+      ? `${this.motivoExtornoSelect} - ${this.motivoExtornoDetalle.trim()}`
+      : this.motivoExtornoSelect;
+
+    const payload: ExtornoRequest = {
+      motivo: motivoFinal,
+      usuario: this.usuarioActual,
+      items: itemsSeleccionados
+    };
+
+    const ventaId = this.ventaExtorno.idventa;
+    this.procesandoExtorno = true;
+
+    this.ventasService.extornarVenta(ventaId, payload).subscribe({
+      next: (res) => {
+        this.toastr.success(res?.message || 'Extorno procesado correctamente.');
+        delete this.detallesVenta[ventaId];
+        this.cerrarModalExtorno();
+        this.applyFilters();
+        if (this.puedeVerIncentivos) {
+          this.cargarRendimientoEmpleados();
+        }
+      },
+      error: (err) => {
+        this.procesandoExtorno = false;
+        this.toastr.error(err?.error?.message || 'Error al procesar el extorno de la venta.');
+      }
+    });
   }
 }

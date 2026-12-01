@@ -34,6 +34,17 @@ export interface EmpleadoRendimientoDto {
   totalTransacciones: number;
 }
 
+export interface ExtornoItemRequest {
+  idDetalleVenta: number;
+  cantidadDevolver: number;
+}
+
+export interface ExtornoRequest {
+  motivo: string;
+  usuario?: string;
+  items: ExtornoItemRequest[];
+}
+
 export interface DashboardKpiResponse {
   ventasHoyMonto: number;
   ventasHoyCantidad: number;
@@ -95,5 +106,9 @@ export class VentasService {
 
   getRendimientoEmpleados(): Observable<EmpleadoRendimientoDto[]> {
     return this.http.get<EmpleadoRendimientoDto[]>(`${this.baseUrl}/rendimiento-empleados`);
+  }
+
+  extornarVenta(idVenta: number, request: ExtornoRequest): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/${idVenta}/extorno`, request);
   }
 }

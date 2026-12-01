@@ -58,6 +58,7 @@
             <option value="AJUSTE">Ajuste Manual</option>
             <option value="SALIDA">Salida / Merma / Baja</option>
             <option value="ENTRADA">Entrada / Ingreso</option>
+            <option value="EXTORNO">Extorno / Devolución</option>
             <option value="COMPRA">Compra / Recepción</option>
           </select>
         </div>
@@ -169,7 +170,7 @@
                     </small>
                   </td>
                   <td class="text-center">
-                    <span class="badge" [ngClass]="m.tipoOperacion === 'SALIDA' || m.tipoOperacion === 'MERMA' ? 'badge-danger' : (m.tipoOperacion === 'ENTRADA' || m.tipoOperacion === 'COMPRA' ? 'badge-success' : 'badge-warning text-dark')">
+                    <span class="badge" [ngClass]="m.tipoOperacion === 'SALIDA' || m.tipoOperacion === 'MERMA' ? 'badge-danger' : (m.tipoOperacion === 'EXTORNO' ? 'badge-info' : (m.tipoOperacion === 'ENTRADA' || m.tipoOperacion === 'COMPRA' ? 'badge-success' : 'badge-warning text-dark'))">
                       {{ m.tipoOperacion }}
                     </span>
                   </td>

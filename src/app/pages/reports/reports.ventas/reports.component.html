@@ -245,22 +245,30 @@
                 <th>Cliente</th>
                 <th style="width: 130px;">Vendedor</th>
                 <th class="text-right" style="width: 120px;">Total (S/)</th>
-                <th style="width: 180px;">Acciones</th>
+                <th style="width: 225px;">Acciones</th>
               </tr>
             </thead>
             <tbody>
               @for (venta of filteredVentas; track venta.idventa || $index) {
-                <tr>
+                <tr [class.table-danger]="venta.estadoVenta === 'EXTORNADO'" [class.table-warning]="venta.estadoVenta === 'EXTORNADO_PARCIAL'">
                   <td class="text-center font-weight-bold text-muted">{{ venta.idventa }}</td>
                   <td class="text-center">{{ venta.fechaventa | date:'dd/MM/yyyy HH:mm' }}</td>
                   <td class="text-center">
                     <span class="badge" [ngClass]="(venta.tipoComprobante?.nombrecomprobante || 'TICKET') === 'FACTURA' ? 'badge-primary' : ((venta.tipoComprobante?.nombrecomprobante || 'TICKET') === 'BOLETA' ? 'badge-success' : 'badge-warning text-dark')">
                       {{ venta.tipoComprobante?.nombrecomprobante || 'TICKET' }}
                     </span>
+                    @if (venta.estadoVenta === 'EXTORNADO') {
+                      <span class="badge badge-danger d-block mt-1" [title]="venta.motivoExtorno || 'Venta extornada'">EXTORNADO</span>
+                    } @else if (venta.estadoVenta === 'EXTORNADO_PARCIAL') {
+                      <span class="badge badge-warning text-dark d-block mt-1" [title]="venta.motivoExtorno || 'Devolución parcial'">EXT. PARCIAL</span>
+                    }
                   </td>
                   <td class="text-center font-weight-bold">{{ venta.serie }}-{{ venta.correlativo }}</td>
                   <td class="font-weight-bold">
                     {{ venta.cliente?.persona?.nombre || 'Público General' }} {{ venta.cliente?.persona?.paterno || '' }}
+                    @if (venta.motivoExtorno) {
+                      <small class="d-block text-danger font-weight-normal">Motivo: {{ venta.motivoExtorno }}</small>
+                    }
                   </td>
                   <td>
                     <small class="badge badge-light border">
@@ -269,15 +277,29 @@
                   </td>
                   <td class="text-right font-weight-bold text-success" style="font-size: 0.95rem;">
                     {{ venta.costoventa | currency:'PEN':'S/ ' }}
+                    @if (venta.montoExtornado && venta.montoExtornado > 0) {
+                      <small class="d-block text-danger font-weight-bold">
+                        (-{{ venta.montoExtornado | currency:'PEN':'S/ ' }})
+                      </small>
+                    }
                   </td>
                   <td class="text-center">
-                    <button (click)="toggleDetalles(venta.idventa)" class="btn btn-outline-primary btn-sm mr-1">
+                    <button (click)="toggleDetalles(venta.idventa)" class="btn btn-outline-primary btn-sm mr-1" title="Ver productos vendidos">
                       <i class="fas" [ngClass]="selectedVentaId === venta.idventa ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-                      {{ selectedVentaId === venta.idventa ? ' Ocultar' : ' Ver Items' }}
+                      {{ selectedVentaId === venta.idventa ? ' Ocultar' : ' Items' }}
                     </button>
-                    <button (click)="reimprimirTicket(venta)" class="btn btn-outline-secondary btn-sm" title="Reimprimir Ticket POS">
+                    <button (click)="reimprimirTicket(venta)" class="btn btn-outline-secondary btn-sm mr-1" title="Reimprimir Ticket POS">
                       <i class="fas fa-print"></i>
                     </button>
+                    @if (puedeExtornar) {
+                      <button
+                        (click)="abrirModalExtorno(venta)"
+                        [disabled]="venta.estadoVenta === 'EXTORNADO'"
+                        class="btn btn-outline-danger btn-sm"
+                        title="Extornar / Devolver productos al stock">
+                        <i class="fas fa-undo-alt"></i>
+                      </button>
+                    }
                   </td>
                 </tr>
                 @if (selectedVentaId === venta.idventa) {
@@ -303,7 +325,12 @@
                               <tbody>
                                 @for (detalle of detallesVenta[venta.idventa!]; track detalle.iddetalleventa || $index) {
                                   <tr>
-                                    <td class="font-weight-bold">{{ detalle.producto.nombre }}</td>
+                                    <td class="font-weight-bold">
+                                      {{ detalle.producto.nombre }}
+                                      @if (detalle.unidadesDevueltas && detalle.unidadesDevueltas > 0) {
+                                        <span class="badge badge-danger ml-1">{{ detalle.unidadesDevueltas }} devuelta(s)</span>
+                                      }
+                                    </td>
                                     <td class="text-center font-weight-bold">{{ detalle.unidades }} und.</td>
                                     <td class="text-right text-success">{{ detalle.costounidad | currency:'PEN':'S/ ' }}</td>
                                     <td class="text-right font-weight-bold">{{ detalle.total | currency:'PEN':'S/ ' }}</td>
@@ -468,3 +495,136 @@
     }
   </div>
 </div>
+
+<!-- MODAL DE EXTORNO / DEVOLUCIÓN DE VENTA -->
+@if (puedeExtornar && mostrarModalExtorno && ventaExtorno) {
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" style="background: rgba(0, 0, 0, 0.55); z-index: 1055;">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header bg-danger text-white py-2">
+          <h5 class="modal-title font-weight-bold">
+            <i class="fas fa-undo-alt mr-2"></i>
+            Extornar / Devolver Venta #{{ ventaExtorno.idventa }} ({{ ventaExtorno.serie }}-{{ ventaExtorno.correlativo }})
+          </h5>
+          <button type="button" class="close text-white" (click)="cerrarModalExtorno()" [disabled]="procesandoExtorno">
+            <span>&times;</span>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="alert alert-light border d-flex justify-content-between align-items-center py-2 mb-3">
+            <div>
+              <small class="text-muted d-block">Cliente:</small>
+              <strong>{{ ventaExtorno.cliente?.persona?.nombre || 'Público General' }} {{ ventaExtorno.cliente?.persona?.paterno || '' }}</strong>
+            </div>
+            <div class="text-right">
+              <small class="text-muted d-block">Saldo Neto Actual de la Venta:</small>
+              <strong class="text-success fs-5">{{ ventaExtorno.costoventa | currency:'PEN':'S/ ' }}</strong>
+            </div>
+          </div>
+
+          @if (cargandoItemsExtorno) {
+            <div class="text-center py-4">
+              <div class="spinner-border text-danger" role="status"></div>
+              <p class="text-muted mt-2 mb-0">Cargando productos de la venta...</p>
+            </div>
+          } @else {
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="font-weight-bold text-dark mb-0">Seleccione las cantidades a devolver al inventario:</label>
+              <button type="button" class="btn btn-outline-danger btn-xs font-weight-bold" (click)="devolverTodoExtorno()">
+                <i class="fas fa-check-double mr-1"></i> Devolver Todo
+              </button>
+            </div>
+
+            <div class="table-responsive mb-3">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="thead-light text-center">
+                  <tr>
+                    <th class="text-left">Producto</th>
+                    <th style="width: 85px;">Vendidas</th>
+                    <th style="width: 85px;">Ya Dev.</th>
+                    <th style="width: 90px;">Disponible</th>
+                    <th style="width: 110px;">Cant. Devolver</th>
+                    <th class="text-right" style="width: 110px;">Reembolso</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of itemsExtorno; track item.idDetalleVenta) {
+                    <tr>
+                      <td class="font-weight-bold">{{ item.nombre }}</td>
+                      <td class="text-center">{{ item.vendidas }}</td>
+                      <td class="text-center text-muted">{{ item.yaDevueltas }}</td>
+                      <td class="text-center font-weight-bold text-primary">{{ item.disponibles }}</td>
+                      <td class="text-center">
+                        <input
+                          type="number"
+                          class="form-control form-control-sm text-center font-weight-bold"
+                          [min]="0"
+                          [max]="item.disponibles"
+                          [disabled]="item.disponibles === 0 || procesandoExtorno"
+                          [(ngModel)]="item.cantidadDevolver"
+                          (input)="onCambioCantidadExtorno(item)"
+                        />
+                      </td>
+                      <td class="text-right font-weight-bold text-danger">
+                        {{ ((item.cantidadDevolver || 0) * item.precioEfectivo) | currency:'PEN':'S/ ' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-5">
+                <label class="small font-weight-bold text-muted mb-1">Motivo del Extorno / Canje:</label>
+                <select class="form-control form-control-sm" [(ngModel)]="motivoExtornoSelect" [disabled]="procesandoExtorno">
+                  <option value="Cambio / Canje de producto">Cambio / Canje de producto</option>
+                  <option value="Disconformidad del cliente">Disconformidad del cliente</option>
+                  <option value="Producto defectuoso o dañado">Producto defectuoso o dañado</option>
+                  <option value="Error en cobro o digitación">Error en cobro o digitación</option>
+                  <option value="Otro motivo">Otro motivo</option>
+                </select>
+              </div>
+              <div class="col-md-7">
+                <label class="small font-weight-bold text-muted mb-1">Observación / Detalle (opcional):</label>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  placeholder="Ej. Cambiado por cuaderno cuadriculado..."
+                  [(ngModel)]="motivoExtornoDetalle"
+                  [disabled]="procesandoExtorno"
+                />
+              </div>
+            </div>
+
+            <div class="alert alert-warning py-2 mb-0 d-flex justify-content-between align-items-center">
+              <small>
+                <i class="fas fa-info-circle mr-1"></i>
+                Se reingresarán <strong>{{ totalUnidadesDevolver }}</strong> unidad(es) al stock y se registrará en Kardex.
+              </small>
+              <strong class="text-danger">Total a Extornar: {{ montoEstimadoExtorno | currency:'PEN':'S/ ' }}</strong>
+            </div>
+          }
+        </div>
+
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm" (click)="cerrarModalExtorno()" [disabled]="procesandoExtorno">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger btn-sm font-weight-bold"
+            (click)="confirmarExtorno()"
+            [disabled]="procesandoExtorno || cargandoItemsExtorno || totalUnidadesDevolver === 0">
+            @if (procesandoExtorno) {
+              <span class="spinner-border spinner-border-sm mr-1"></span> Procesando...
+            } @else {
+              <i class="fas fa-check mr-1"></i> Confirmar Extorno y Devolver Stock
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

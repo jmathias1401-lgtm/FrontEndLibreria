@@ -16,6 +16,11 @@ export interface Venta {
     cliente?: Cliente;
     empleado?: Empleado;
     tipoComprobante?: TipoComprobante;
+    estadoVenta?: string;
+    montoExtornado?: number;
+    motivoExtorno?: string;
+    fechaExtorno?: Date;
+    usuarioExtorno?: string;
 }
 
 export interface ventaList {
