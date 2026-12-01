@@ -67,8 +67,15 @@ export class PosComponent implements OnInit, OnDestroy {
   buscandoCliente: boolean = false;
 
   metodoPago: 'EFECTIVO' | 'YAPE' | 'TARJETA' = 'EFECTIVO';
+  tipoComprobante: 'TICKET' | 'BOLETA' | 'FACTURA' = 'TICKET';
   montoPagado: number | null = null;
   vuelto: number = 0;
+
+  private readonly comprobanteConfig: Record<'TICKET' | 'BOLETA' | 'FACTURA', { id: number; serie: string; titulo: string; headerTitulo: string }> = {
+    TICKET: { id: 3, serie: 'TK01', titulo: 'TICKET DE VENTA', headerTitulo: 'Ticket de Venta' },
+    BOLETA: { id: 2, serie: 'BV01', titulo: 'BOLETA DE VENTA', headerTitulo: 'Boleta de Venta' },
+    FACTURA: { id: 1, serie: 'FV01', titulo: 'FACTURA DE VENTA', headerTitulo: 'Factura de Venta' }
+  };
 
   // Estado del proceso
   procesoEnCurso: boolean = false;
@@ -95,7 +102,7 @@ export class PosComponent implements OnInit, OnDestroy {
     });
 
     // Obtener idusuario del JWT y buscar el empleado correspondiente
-    const userToken = this.authService.getUserFromToken();
+    const userToken = this.authService.getDecodedToken();
     const idusuario = userToken?.jti ? Number(userToken.jti) : null;
     if (idusuario) {
       this.empleadoService.getByUsuarioId(idusuario).subscribe({
@@ -337,7 +344,18 @@ export class PosComponent implements OnInit, OnDestroy {
     this.calcularVuelto();
   }
 
-  // --- CÁLCULO DE VUELTO & MEDIOS DE PAGO ---
+  // --- CÁLCULO DE VUELTO, COMPROBANTE & MEDIOS DE PAGO ---
+  get comprobanteActual() {
+    return this.comprobanteConfig[this.tipoComprobante];
+  }
+
+  setTipoComprobante(tipo: 'TICKET' | 'BOLETA' | 'FACTURA'): void {
+    this.tipoComprobante = tipo;
+    if (tipo === 'FACTURA' && this.clienteId === 4) {
+      this.clienteTipo = 'DOC';
+    }
+  }
+
   setMetodoPago(metodo: 'EFECTIVO' | 'YAPE' | 'TARJETA'): void {
     this.metodoPago = metodo;
     if (metodo !== 'EFECTIVO') {
@@ -415,9 +433,10 @@ export class PosComponent implements OnInit, OnDestroy {
     // 1. Obtener correlativo secuencial
     this.ventasService.List(1, 1).subscribe({
       next: (res) => {
+        const comp = this.comprobanteActual;
         const count = res.total || (res.list ? res.list.length : 0);
         const correlativoStr = String(count + 1).padStart(6, '0');
-        const serieStr = 'TK01';
+        const serieStr = comp.serie;
 
         const total = Number(this.totalVenta.toFixed(2));
         const subtotal = Number((total / 1.18).toFixed(2));
@@ -427,15 +446,13 @@ export class PosComponent implements OnInit, OnDestroy {
           serie: serieStr,
           correlativo: correlativoStr,
           fechaventa: new Date(),
-          fechaVenta: new Date(),
           subtotal: subtotal,
           igv: igv,
           costoventa: total,
-          costoVenta: total,
           cliente: { idcliente: this.clienteId },
           empleado: { idempleado: this.empleadoId > 0 ? this.empleadoId : 1 },
-          tipoComprobante: { idtipocomprobante: 3 },
-          tipocomprobante: { idtipocomprobante: 3 }
+          tipocomprobante: { idtipocomprobante: comp.id },
+          tipoComprobante: { idtipocomprobante: comp.id }
         };
 
         // 2. Guardar cabecera de la venta
@@ -543,13 +560,13 @@ export class PosComponent implements OnInit, OnDestroy {
     // Ejecutar todas las operaciones de forma atómica
     forkJoin(operaciones).subscribe({
       next: () => {
-        // 4. Imprimir Ticket Directamente en Iframe Oculto (1 Clic)
+        // 4. Imprimir Comprobante Directamente en Iframe Oculto (1 Clic)
         try {
           const ticketHTML = this.ticketService.createTicketHTML(
             ventaData,
             detallesParaTicket,
             this.clienteNombre,
-            'TICKET DE VENTA'
+            this.comprobanteActual.titulo
           );
           this.ticketService.printDirect(ticketHTML);
         } catch (e) {
@@ -589,5 +606,6 @@ export class PosComponent implements OnInit, OnDestroy {
     this.vuelto = 0;
     this.setClienteGeneral();
     this.metodoPago = 'EFECTIVO';
+    this.tipoComprobante = 'TICKET';
   }
 }
