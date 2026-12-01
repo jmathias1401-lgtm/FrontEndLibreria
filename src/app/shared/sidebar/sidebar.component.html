@@ -18,7 +18,11 @@
           <a class="d-block text-white font-weight-bold">
             {{ currentUser?.nombreusuario || 'Usuario' }}
           </a>
-          @if (isVisitante) {
+          @if (isAdministrador) {
+            <small class="d-block text-success font-weight-bold">(ADMINISTRADOR)</small>
+          } @else if (isVendedor) {
+            <small class="d-block text-info font-weight-bold">(VENDEDOR)</small>
+          } @else if (isVisitante) {
             <small class="d-block text-warning font-weight-bold">(VISITANTE)</small>
           }
         </div>

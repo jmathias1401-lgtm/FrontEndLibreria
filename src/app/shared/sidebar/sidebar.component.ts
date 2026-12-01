@@ -14,6 +14,8 @@ import { StockNotificationService } from '../../services/stock-notification.serv
 export class SidebarComponent implements OnInit {
   currentUser: any = null;
   isVisitante: boolean = false;
+  isVendedor: boolean = false;
+  isAdministrador: boolean = false;
   lowStockCount: number = 0;
 
   constructor(
@@ -69,6 +71,8 @@ export class SidebarComponent implements OnInit {
       cargo: { idcargo: cargoId }
     };
     
+    this.isAdministrador = cargoId === 1;
+    this.isVendedor = cargoId === 2;
     this.isVisitante = cargoId === 3;
     
   }
