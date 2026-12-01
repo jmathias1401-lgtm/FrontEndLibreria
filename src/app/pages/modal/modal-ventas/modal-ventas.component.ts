@@ -73,7 +73,7 @@ export class ModalVentasComponent implements OnInit {
 
   ngOnInit(): void {
     // Obtener idusuario del JWT y buscar el empleado correspondiente
-    const userToken = this.authService.getUserFromToken();
+    const userToken = this.authService.getDecodedToken();
     const idusuario = userToken?.jti ? Number(userToken.jti) : null;
     if (idusuario) {
       this.empleadoService.getByUsuarioId(idusuario).subscribe({
@@ -131,79 +131,42 @@ export class ModalVentasComponent implements OnInit {
     this.habilitarBotones = true;
   }
 
-  BuscarPersona() { 
-    if (!this.dni || this.dni.trim() === '') {
+  BuscarPersona() {
+    const doc = this.dni ? this.dni.trim() : '';
+    if (!doc) {
       this.usarClienteGenerico();
       return;
     }
 
-    this.Personasservice.BuscarPersonaByDni(this.dni.trim()).subscribe({
-      next: (response) => {
-        if (response.list && response.list.length > 0) {
-          this.persona = response.list;  
-          this.habilitarBotones = true;      
-         
-          this.ClienteService.listarByIdPersona(this.persona[0].idpersona).subscribe({
-            next: (responseCliente) => {
-              if (responseCliente.list && responseCliente.list.length > 0) {
-                this.idcliente = responseCliente.list[0].idcliente;
-              } else {
-                const Cliente = {
-                  persona: { idpersona: this.persona[0].idpersona }
-                };
-                this.ClienteService.guardar(Cliente).subscribe({
-                  next: () => this.BuscarPersona(),
-                  error: (e) => console.error('Error guardando cliente:', e)
-                });
-              }
-            },
-            error: (e) => console.error('Error al listar cliente por persona:', e)
-          });   
+    if (doc.length !== 8 && doc.length !== 11) {
+      this.toastr.warning('Ingrese un DNI (8 dígitos) o RUC (11 dígitos) válido.');
+      return;
+    }
+
+    this.ClienteService.consultarDocumento(doc).subscribe({
+      next: (res: any) => {
+        if (res && res.exito) {
+          this.idcliente = res.idCliente;
+          this.persona = [];
+          this.clienteGenericoNombre = res.nombreCompleto;
+          this.habilitarBotones = true;
+          const msg = res.origen === 'LOCAL' ? 'Registrado en BD' : `Obtenido de ${res.origen}`;
+          this.toastr.success(`${res.nombreCompleto} (${msg})`);
         } else {
-          // Si no está en BD local pero tiene 8 dígitos, buscar en RENIEC/DNI service
-          if (this.dni.length === 8) {
-            this.BuscardniService.BuscarDni(this.dni).subscribe({
-              next: (respDni: any) => {
-                const dataDni = respDni;
-                const personaNueva = {
-                  dni: Number(dataDni['dni']), 
-                  ruc: Number(dataDni['dni']),
-                  nombre: dataDni['nombres'],
-                  materno: dataDni['apellidoMaterno'] || '',
-                  paterno: dataDni['apellidoPaterno'] || '',
-                  fechanacimiento: '1990-01-01',
-                  telefono: '000000000',
-                  correo: (dataDni['nombres'] || 'cliente') + '@gmail.com',
-                  sexo: '',
-                  direccion: 'General',
-                  tipoPersona: { idtipopersona: 1 } 
-                };            
-                this.Personasservice.CrearPersona(personaNueva).subscribe({
-                  next: () => this.BuscarPersona(),
-                  error: (e) => console.error('Error creando persona desde RENIEC:', e)
-                });
-              },
-              error: (e) => {
-                console.error('Error consultando RENIEC:', e);
-                this.toastr.warning('No se encontró el DNI ingresado. Se usará Público General.');
-                this.usarClienteGenerico();
-              }
-            });
-          } else {
-            this.toastr.warning('Ingrese un DNI válido de 8 dígitos o seleccione Público General.');
-            this.usarClienteGenerico();
-          }
+          this.toastr.warning(res?.mensaje || 'No se pudo identificar el cliente. Se usará Público General.');
+          this.usarClienteGenerico();
         }
       },
-      error: (err) => {
-        console.error('Error al buscar persona por DNI:', err);
+      error: (err: any) => {
+        console.error('Error al consultar documento:', err);
+        this.toastr.warning(err.error?.mensaje || 'Documento no encontrado. Se usará Público General.');
         this.usarClienteGenerico();
       }
     });
   }
- 
+
   ventaTiket() {
-    this.procesarVenta(1, 'Ticket de Venta');
+    this.procesarVenta(3, 'Ticket de Venta');
   }
 
   ventaBoleta() {
@@ -211,7 +174,7 @@ export class ModalVentasComponent implements OnInit {
   }
 
   ventaFactura() {
-    this.procesarVenta(3, 'Factura de Venta');
+    this.procesarVenta(1, 'Factura de Venta');
   }
 
   private procesarVenta(tipoComprobanteId: number, nombreComprobante: string): void {
@@ -224,11 +187,11 @@ export class ModalVentasComponent implements OnInit {
     this.VentasService.List(1, 1).subscribe({
       next: (data: any) => {
         const correlativoNum = (data?.total || 0) + 1;
-        const seriePrefix = tipoComprobanteId === 1 ? 'VW-' : (tipoComprobanteId === 2 ? 'BV-' : 'FV-');
-        
+        const seriePrefix = tipoComprobanteId === 1 ? 'FV-' : (tipoComprobanteId === 2 ? 'BV-' : 'TK-');
+
         const venta: Venta = {
           serie: seriePrefix + correlativoNum,
-          correlativo: String(correlativoNum),    
+          correlativo: String(correlativoNum),
           fechaventa: new Date(),
           igv: this.igv,
           subtotal: this.subtotal,

@@ -16,7 +16,8 @@
         type="text" 
         id="cliente" 
         name="cliente" 
-        placeholder="DNI del cliente (opcional para ticket)"
+        placeholder="DNI (8 d.) o RUC (11 d.) del cliente (opcional)"
+        maxlength="11"
         [(ngModel)]="dni"
         (keyup.enter)="BuscarPersona()"
         [disabled]="loading"
@@ -150,7 +151,7 @@
     <button 
       (click)="ventaTiket()" 
       [disabled]="loading || !habilitarBotones" 
-      class="btn btn-primary text-white font-bold py-3 px-6 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
+      class="btn btn-primary text-white font-bold py-3 px-4 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
       title="Registra la venta e imprime el ticket directamente"
     >
       <i class="fas fa-receipt mr-1"></i> TIKET
@@ -158,16 +159,24 @@
     <button 
       (click)="ventaBoleta()" 
       [disabled]="loading || !habilitarBotones" 
-      class="btn btn-success text-white font-bold py-3 px-6 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
+      class="btn btn-success text-white font-bold py-3 px-4 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
       title="Registra la venta e imprime la boleta directamente"
     >
       <i class="fas fa-file-invoice mr-1"></i> BOLETA
     </button>
     <button 
+      (click)="ventaFactura()" 
+      [disabled]="loading || !habilitarBotones" 
+      class="btn btn-info text-white font-bold py-3 px-4 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
+      title="Registra la venta e imprime la factura directamente"
+    >
+      <i class="fas fa-file-invoice-dollar mr-1"></i> FACTURA
+    </button>
+    <button 
       (click)="dialogRef.close('cancelado')" 
       id="botonCancelar" 
       [disabled]="loading"
-      class="btn btn-danger text-white font-bold py-3 px-6 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
+      class="btn btn-danger text-white font-bold py-3 px-4 rounded-md shadow-md transition duration-300 ease-in-out transform hover:scale-105"
     >
       <i class="fas fa-times mr-1"></i> CANCELAR
     </button>
