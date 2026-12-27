@@ -13,6 +13,7 @@ import { OrdersComponent } from './pages/orders/orders.component';
 
 import { productFormComponent } from './pages/productos/edit/productForm.component';
 import { VentaComponent } from './pages/ventas/ventas.component';
+import { CotizacionesComponent } from './pages/cotizaciones/cotizaciones.component';
 import { PosComponent } from './pages/pos/pos.component';
 import { ModalVentasComponent } from './pages/modal/modal-ventas/modal-ventas.component';
 import { ClientFormComponent } from './pages/client-form/client-form.component';
@@ -58,6 +59,7 @@ export const routes: Routes = [
         ]
     },
     {path:"ventas", component: VentaComponent, canActivate: [RoleGuard]},
+    {path:"cotizaciones", component: CotizacionesComponent, canActivate: [RoleGuard]},
     {path:"pos", component: PosComponent, canActivate: [RoleGuard]},
     {path:"clientes", component: ClienteListComponent, canActivate: [RoleGuard]},
     {path:"empleados", component: EmpleadosListComponent, canActivate: [RoleGuard]},

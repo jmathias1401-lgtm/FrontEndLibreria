@@ -23,7 +23,7 @@ export class AuthService {
   constructor(private http: HttpClient, private router: Router) {
     const token = localStorage.getItem(this.tokenKey);
     const userData = localStorage.getItem(this.userKey);
-    
+
     if (token && !this.isTokenExpired()) {
       const user = userData ? JSON.parse(userData) : { token };
       this.currentUserSubject.next(user);
@@ -41,13 +41,13 @@ export class AuthService {
       tap(response => {
         if (response.access_token) {
           localStorage.setItem(this.tokenKey, response.access_token);
-          
+
           // Store user data including cargo information
           const userData = {
             token: response.access_token,
             ...response.user
           };
-          
+
           localStorage.setItem(this.userKey, JSON.stringify(userData));
           this.currentUserSubject.next(userData);
         } else {
@@ -55,6 +55,17 @@ export class AuthService {
         }
       })
     );
+  }
+  //decodificar el token
+  getDecodedToken(): any {
+    const token = this.getToken();
+    if (!token) return null;
+
+    try {
+      return JSON.parse(atob(token.split('.')[1]));
+    } catch (e) {
+      return null;
+    }
   }
 
   logout(): void {
@@ -67,7 +78,7 @@ export class AuthService {
   isTokenExpired(): boolean {
     const token = this.getToken();
     if (!token) return true;
-    
+
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
       const now = Date.now() / 1000;
@@ -86,10 +97,10 @@ export class AuthService {
         console.error('Error parsing user data from localStorage:', e);
       }
     }
-    
+
     const token = this.getToken();
     if (!token) return null;
-    
+
     try {
       return JSON.parse(atob(token.split('.')[1]));
     } catch (e) {

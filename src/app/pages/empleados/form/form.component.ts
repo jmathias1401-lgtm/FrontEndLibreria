@@ -113,14 +113,12 @@ export class FormComponent implements OnInit {
             this.nombreTipoPersona= empleado.persona?.tipoPersona?.nombre;
             //this.idestado= empleado.estado?.idestado,
           this.empleadoForm.patchValue({
-           
             dni: empleado.persona?.dni,
             ruc: empleado.persona?.ruc,
             nombre: empleado.persona?.nombre,
             materno: empleado.persona?.materno,
             paterno: empleado.persona?.paterno,
-            fechanacimiento: formatDate(empleado.persona?.fechanacimiento, 'yyyy-MM-dd', 'en'),
-            //formatDate(persona.fechanacimiento, 'yyyy-MM-dd', 'en');
+            fechanacimiento: empleado.persona?.fechanacimiento ? formatDate(empleado.persona.fechanacimiento, 'yyyy-MM-dd', 'en') : '',
             telefono: empleado.persona?.telefono,
             correo: empleado.persona?.correo,
             sexo: empleado.persona?.sexo,
@@ -147,8 +145,7 @@ export class FormComponent implements OnInit {
       const selectedEstado = this.estados.find(e => e.idestado === +formValue.estado);
       const selectedCargo = this.cargos.find(c => c.idcargo === +formValue.cargo);
 
-      const persona: Persona = {
-        idpersona: this.idpersona ||0, // Will be set if editing
+      const persona: any = {
         dni: +formValue.dni,
         ruc: +formValue.ruc || 0,
         nombre: formValue.nombre,
@@ -159,30 +156,38 @@ export class FormComponent implements OnInit {
         correo: formValue.correo,
         sexo: formValue.sexo,
         direccion: formValue.direccion,
-        tipoPersona: { idtipopersona: this.idTipoPersona?1:2, nombre: this.nombreTipoPersona?'NATURAL':'JURIDICA' } // Assuming 2 for employee
+        tipoPersona: { idtipopersona: this.idTipoPersona ? this.idTipoPersona : 1, nombre: this.nombreTipoPersona ? this.nombreTipoPersona : 'NATURAL' }
       };
-      const usuarioObj: usuario = 
-      {
-          idusuario: this.idusuario || 0,
-          nombreusuario: formValue.nombreusuario,
-          clave: formValue.clave,
-          fechacreacion: this.fechacreacion || new Date(),
-          cargo: selectedCargo ? {
-            idcargo: selectedCargo.idcargo,
-            nombrecargo: selectedCargo.nombrecargo,
-            descripcion: selectedCargo.descripcion,
-            estado: selectedCargo.estado ? {
-              idestado: selectedCargo.estado.idestado,
-              estado: selectedCargo.estado.estado
-            } : undefined
+      if (this.isEditMode && this.idpersona) {
+        persona.idpersona = this.idpersona;
+      }
+
+      const usuarioObj: any = {
+        nombreusuario: formValue.nombreusuario,
+        clave: formValue.clave,
+        fechacreacion: this.fechacreacion || new Date(),
+        cargo: selectedCargo ? {
+          idcargo: selectedCargo.idcargo,
+          nombrecargo: selectedCargo.nombrecargo,
+          descripcion: selectedCargo.descripcion,
+          estado: selectedCargo.estado ? {
+            idestado: selectedCargo.estado.idestado,
+            estado: selectedCargo.estado.estado
           } : undefined
+        } : undefined
       };
-      const empleado: Empleado = {
-        idempleado: this.empleadoId || 0,
+      if (this.isEditMode && this.idusuario) {
+        usuarioObj.idusuario = this.idusuario;
+      }
+
+      const empleado: any = {
         persona: persona,
         usuario: usuarioObj,
         estado: selectedEstado ? { idestado: selectedEstado.idestado, estado: selectedEstado.estado } : undefined
       };
+      if (this.isEditMode && this.empleadoId) {
+        empleado.idempleado = this.empleadoId;
+      }
 
       if (this.isEditMode && this.empleadoId) {
         this.empleadoService.guardar(empleado).subscribe({
@@ -192,7 +197,7 @@ export class FormComponent implements OnInit {
           },
           error: (err) => {
             console.error('Error updating empleado', err);
-            this.toastr.error('Error al actualizar empleado');
+            this.toastr.error(err.error?.message || 'Error al actualizar empleado');
           }
         });
       } else {
@@ -203,7 +208,7 @@ export class FormComponent implements OnInit {
           },
           error: (err) => {
             console.error('Error creating empleado', err);
-            this.toastr.error('Error al crear empleado');
+            this.toastr.error(err.error?.message || 'Error al crear empleado');
           }
         });
       }

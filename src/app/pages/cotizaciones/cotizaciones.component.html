@@ -1,0 +1,315 @@
+<div class="content-header">
+  <div class="container-fluid">
+    <div class="row mb-2 align-items-center">
+      <div class="col-sm-6">
+        <h1 class="m-0 font-weight-bold">
+          <i class="fas fa-file-invoice-dollar text-primary mr-2"></i>
+          Cotizaciones
+        </h1>
+      </div>
+      <div class="col-sm-6 text-right">
+        <button *ngIf="editandoId" class="btn btn-outline-secondary btn-sm" (click)="limpiarFormulario()">
+          <i class="fas fa-plus mr-1"></i> Nueva Cotización
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+    <!-- Panel Superior: Constructor de Cotización (Siempre Visible) -->
+    <div class="row">
+      <!-- Buscador de Productos -->
+      <div class="col-lg-5">
+        <div class="card card-outline card-primary">
+          <div class="card-header">
+            <h3 class="card-title"><i class="fas fa-search mr-1"></i> Buscar Productos</h3>
+          </div>
+          <div class="card-body">
+            <div class="input-group mb-3">
+              <input
+                type="text"
+                class="form-control"
+                placeholder="Buscar por nombre o código..."
+                [(ngModel)]="busquedaProducto"
+                (input)="filtrarProductos()"
+              />
+              <div class="input-group-append">
+                <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+              </div>
+            </div>
+
+            <div class="productos-lista">
+              <div
+                *ngFor="let prod of productosFiltrados"
+                class="producto-item d-flex justify-content-between align-items-center p-2 border-bottom"
+              >
+                <div>
+                  <div class="font-weight-bold">{{ prod.nombre }}</div>
+                  <div class="d-flex flex-wrap align-items-center mt-1" style="gap: 4px;">
+                    <span class="badge badge-primary">Stock: {{ prod.stock ?? 0 }}</span>
+                    <span class="badge badge-info">Und: S/ {{ (prod.precioventa ?? 0) | number:'1.2-2' }}</span>
+                    <span class="badge badge-warning" *ngIf="prod.precioblister">Doc: S/ {{ prod.precioblister | number:'1.2-2' }}</span>
+                    <span class="badge badge-success" *ngIf="prod.preciocaja">Ciento: S/ {{ prod.preciocaja | number:'1.2-2' }}</span>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-primary" (click)="agregarProducto(prod)">
+                  <i class="fas fa-plus"></i>
+                </button>
+              </div>
+              <div *ngIf="productosFiltrados.length === 0" class="text-center text-muted py-3">
+                No se encontraron productos.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detalle y Datos de la Cotización -->
+      <div class="col-lg-7">
+        <div class="card card-outline card-success">
+          <div class="card-header">
+            <h3 class="card-title">
+              <i class="fas fa-clipboard-list mr-1"></i>
+              {{ editandoId ? 'Editando Cotización #' + editandoId : 'Nueva Cotización' }}
+            </h3>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="col-md-7 form-group">
+                <label>Cliente (DNI / RUC)</label>
+                <div class="input-group">
+                  <input
+                    type="text"
+                    class="form-control"
+                    placeholder="Ingrese DNI (8) o RUC (11)"
+                    [(ngModel)]="clienteDni"
+                    (keyup.enter)="buscarDniCliente()"
+                  />
+                  <div class="input-group-append">
+                    <button class="btn btn-primary" type="button" [disabled]="buscandoCliente" (click)="buscarDniCliente()">
+                      <i class="fas fa-search"></i> {{ buscandoCliente ? '...' : 'Buscar' }}
+                    </button>
+                    <button *ngIf="clienteSeleccionadoId" class="btn btn-outline-secondary" type="button" title="Limpiar cliente" (click)="limpiarCliente()">
+                      <i class="fas fa-times"></i>
+                    </button>
+                  </div>
+                </div>
+                <small class="text-success font-weight-bold" *ngIf="clienteSeleccionadoId">
+                  <i class="fas fa-user-check mr-1"></i> {{ clienteNombre }}
+                </small>
+                <small class="text-muted" *ngIf="!clienteSeleccionadoId">
+                  {{ clienteNombre }}
+                </small>
+              </div>
+              <div class="col-md-5 form-group">
+                <label>Válida hasta</label>
+                <input type="date" class="form-control" [(ngModel)]="fechaVencimiento" />
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered">
+                <thead class="thead-light">
+                  <tr>
+                    <th>Producto</th>
+                    <th style="width: 110px;">Tarifa</th>
+                    <th style="width: 75px;">Cant.</th>
+                    <th style="width: 95px;">Precio</th>
+                    <th style="width: 85px;">Desc/u</th>
+                    <th style="width: 95px;">Total</th>
+                    <th style="width: 40px;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of items; let i = index">
+                    <td>
+                      <div class="font-weight-bold">{{ item.nombre }}</div>
+                      <small class="text-muted">Stock ref: {{ item.stock }}</small>
+                    </td>
+                    <td>
+                      <select
+                        class="form-control form-control-sm"
+                        [(ngModel)]="item.tipoPrecio"
+                        (ngModelChange)="cambiarTipoPrecio(item)"
+                      >
+                        <option value="precioventa">Und</option>
+                        <option value="precioblister" [disabled]="!item.precioblister">Doc</option>
+                        <option value="preciocaja" [disabled]="!item.preciocaja">Ciento</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="1"
+                        class="form-control form-control-sm"
+                        [(ngModel)]="item.unidades"
+                        (ngModelChange)="recalcularItem(item)"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        class="form-control form-control-sm"
+                        [(ngModel)]="item.costounidad"
+                        (ngModelChange)="recalcularItem(item)"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        class="form-control form-control-sm"
+                        [(ngModel)]="item.descuentounidad"
+                        (ngModelChange)="recalcularItem(item)"
+                      />
+                    </td>
+                    <td class="text-right font-weight-bold align-middle">
+                      S/ {{ item.total | number:'1.2-2' }}
+                    </td>
+                    <td class="text-center align-middle">
+                      <button class="btn btn-xs btn-danger" (click)="quitarItem(i)">
+                        <i class="fas fa-trash"></i>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr *ngIf="items.length === 0">
+                    <td colspan="7" class="text-center text-muted py-3">
+                      Agrega productos desde el panel izquierdo.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="row mt-2">
+              <div class="col-md-6 form-group">
+                <label>Observaciones</label>
+                <textarea
+                  rows="2"
+                  class="form-control"
+                  placeholder="Condiciones, tiempo de entrega, etc."
+                  [(ngModel)]="observaciones"
+                ></textarea>
+              </div>
+              <div class="col-md-6">
+                <div class="d-flex justify-content-between mb-1">
+                  <span>Subtotal:</span>
+                  <strong>S/ {{ subtotalGeneral | number:'1.2-2' }}</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span>Descuento global:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    class="form-control form-control-sm text-right"
+                    style="width: 100px;"
+                    [(ngModel)]="descuentoGlobal"
+                  />
+                </div>
+                <div class="d-flex justify-content-between mb-1 text-muted">
+                  <span>IGV incluido (18%):</span>
+                  <span>S/ {{ igvCalculado | number:'1.2-2' }}</span>
+                </div>
+                <div class="d-flex justify-content-between border-top pt-2 h5 font-weight-bold text-success">
+                  <span>TOTAL:</span>
+                  <span>S/ {{ totalGeneral | number:'1.2-2' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-right mt-2">
+              <button class="btn btn-secondary mr-2" (click)="limpiarFormulario()">Limpiar</button>
+              <button class="btn btn-success" [disabled]="guardando" (click)="guardarCotizacion()">
+                <i class="fas fa-save mr-1"></i>
+                {{ guardando ? 'Guardando...' : (editandoId ? 'Actualizar Cotización' : 'Guardar Cotización') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Inferior: Historial de Cotizaciones -->
+    <div class="card card-outline card-dark mt-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title"><i class="fas fa-list mr-1"></i> Cotizaciones Registradas</h3>
+        <div class="card-tools">
+          <select class="form-control form-control-sm" [(ngModel)]="filtroEstado" (change)="cargarCotizaciones()">
+            <option value="">Todos los estados</option>
+            <option value="PENDIENTE">PENDIENTE</option>
+            <option value="APROBADA">APROBADA</option>
+            <option value="RECHAZADA">RECHAZADA</option>
+            <option value="CONVERTIDA">CONVERTIDA</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body table-responsive p-0">
+        <table class="table table-hover text-nowrap">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Cliente</th>
+              <th>Emisión</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+              <th class="text-right">Total</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let cot of cotizaciones">
+              <td class="font-weight-bold">{{ cot.serie || 'COT' }}-{{ cot.correlativo || cot.idcotizacion }}</td>
+              <td>
+                {{ getNombreCliente(cot) }}
+              </td>
+              <td>{{ cot.fechaEmision | date:'dd/MM/yyyy' }}</td>
+              <td>{{ cot.fechaVencimiento ? (cot.fechaVencimiento | date:'dd/MM/yyyy') : '-' }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [ngClass]="{
+                    'badge-warning': cot.estadoCotizacion === 'PENDIENTE',
+                    'badge-success': cot.estadoCotizacion === 'APROBADA',
+                    'badge-danger': cot.estadoCotizacion === 'RECHAZADA',
+                    'badge-info': cot.estadoCotizacion === 'CONVERTIDA'
+                  }"
+                >
+                  {{ cot.estadoCotizacion }}
+                </span>
+              </td>
+              <td class="text-right font-weight-bold">S/ {{ cot.total | number:'1.2-2' }}</td>
+              <td class="text-center">
+                <button class="btn btn-xs btn-info mr-1" title="Editar" (click)="cargarParaEditar(cot)">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-xs btn-success mr-1" title="Aprobar" (click)="cambiarEstado(cot, 'APROBADA')">
+                  <i class="fas fa-check"></i>
+                </button>
+                <button class="btn btn-xs btn-outline-danger mr-1" title="Descargar PDF" (click)="descargarPdf(cot)">
+                  <i class="fas fa-file-pdf"></i>
+                </button>
+                <button class="btn btn-xs btn-outline-success mr-1" title="Enviar por WhatsApp" (click)="compartirWhatsApp(cot)">
+                  <i class="fab fa-whatsapp"></i>
+                </button>
+                <button class="btn btn-xs btn-danger" title="Eliminar" (click)="eliminarCotizacion(cot)">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!cargando && cotizaciones.length === 0">
+              <td colspan="7" class="text-center text-muted py-4">
+                No hay cotizaciones registradas aún.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>

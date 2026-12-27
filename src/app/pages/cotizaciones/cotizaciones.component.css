@@ -1,0 +1,8 @@
+.productos-lista {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.producto-item:hover {
+  background-color: #f8f9fa;
+}
