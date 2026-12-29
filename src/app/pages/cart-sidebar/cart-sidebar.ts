@@ -1,10 +1,12 @@
-import { Component, OnInit, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CartService } from '../../services/cart.service';
+import { MarketingService, CalculoEnvioResponse, StockEstado, ZonaEnvio } from '../../services/marketing.service';
 import { CartItem } from '../../models/cart-item';
 import { Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-cart-sidebar',
@@ -13,28 +15,84 @@ import { ToastrService } from 'ngx-toastr';
   templateUrl: './cart-sidebar.html',
   styleUrl: './cart-sidebar.css'
 })
-export class CartSidebarComponent implements OnInit {
+export class CartSidebarComponent implements OnInit, OnDestroy {
   cartItems: CartItem[] = [];
   total: number = 0;
   isOpen: boolean = false;
   @Output() openLoginModal: EventEmitter<void> = new EventEmitter<void>();
   @Output() openRegisterModal: EventEmitter<void> = new EventEmitter<void>();
 
+  stockEstados: { [id: number]: StockEstado } = {};
+  recomendaciones: any[] = [];
+  zonasEnvio: ZonaEnvio[] = [];
+  destinoQuery: string = '10655';
+  calculoEnvio: CalculoEnvioResponse | null = null;
+  private cartSub?: Subscription;
+
   constructor(
     private cartService: CartService,
+    private marketingService: MarketingService,
     private router: Router,
     private toastr: ToastrService
   ) {}
 
   ngOnInit(): void {
-    this.cartService.cart$.subscribe(items => {
+    this.marketingService.listarZonasEnvio().subscribe(zonas => {
+      this.zonasEnvio = zonas || [];
+    });
+
+    this.cartSub = this.cartService.cart$.subscribe(items => {
       this.cartItems = items;
       this.total = this.cartService.getTotal();
+      if (this.cartItems.length > 0) {
+        this.refrescarDatosMarketing();
+      } else {
+        this.stockEstados = {};
+        this.recomendaciones = [];
+        this.calculoEnvio = null;
+      }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.cartSub?.unsubscribe();
   }
 
   openCart(): void {
     this.isOpen = true;
+    if (this.cartItems.length > 0) {
+      this.refrescarDatosMarketing();
+    }
+  }
+
+  refrescarDatosMarketing(): void {
+    const ids = this.cartItems.map(i => i.product.idproducto);
+    this.marketingService.verificarStockProductos(ids).subscribe(list => {
+      const map: { [id: number]: StockEstado } = {};
+      (list || []).forEach(s => { map[s.idproducto] = s; });
+      this.stockEstados = map;
+    });
+    this.marketingService.obtenerRecomendaciones(ids, 4).subscribe(recs => {
+      const cartSet = new Set(ids);
+      this.recomendaciones = (recs || []).filter(p => !!p.idproducto && !cartSet.has(p.idproducto));
+    });
+    this.calcularEnvio(false);
+  }
+
+  calcularEnvio(registrar: boolean = true): void {
+    this.marketingService.calcularTrackingEntrega(this.destinoQuery, this.total, registrar).subscribe({
+      next: (resp) => { this.calculoEnvio = resp; },
+      error: () => {}
+    });
+  }
+
+  agregarRecomendado(prod: any): void {
+    this.cartService.addToCart(prod);
+    this.toastr.success(`${prod.nombre} agregado al carrito`);
+  }
+
+  getTotalConEnvio(): number {
+    return this.total + (this.calculoEnvio ? this.calculoEnvio.costoEnvio : 0);
   }
 
   closeCart(): void {
@@ -77,7 +135,13 @@ export class CartSidebarComponent implements OnInit {
       message += `${index + 1}. ${item.product.nombre} - ${item.product.presentacion?.nombrepresentacion || ''}\n`;
       message += `   Cantidad: ${item.quantity} - S/. ${item.subtotal.toFixed(2)}\n\n`;
     });
-    message += `*Total: S/. ${this.total.toFixed(2)}*`;
+    message += `Subtotal: S/. ${this.total.toFixed(2)}\n`;
+    if (this.calculoEnvio) {
+      const envioLabel = this.calculoEnvio.envioGratis ? 'GRATIS' : `S/. ${this.calculoEnvio.costoEnvio.toFixed(2)}`;
+      message += `Destino: ${this.calculoEnvio.ciudad} (${this.calculoEnvio.codigoPostal})\n`;
+      message += `Envío: ${envioLabel} (${this.calculoEnvio.etiquetaTiempo})\n`;
+    }
+    message += `*Total: S/. ${this.getTotalConEnvio().toFixed(2)}*`;
 
     const encodedMessage = encodeURIComponent(message);
     window.open(`https://wa.me/51926424814?text=${encodedMessage}`, '_blank');

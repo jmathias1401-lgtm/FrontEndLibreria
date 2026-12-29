@@ -36,6 +36,17 @@
               <h5 class="item-name">{{ item.product.nombre }}</h5>
               <p class="item-presentation">{{ item.product.presentacion.nombrepresentacion || '' }}</p>
               <div class="item-price">S/. {{ item.product.precioventa | number:'1.2-2' }}</div>
+              @if (stockEstados[item.product.idproducto]; as st) {
+                <span class="live-stock-badge" [class.low]="st.estadoStock === 'ULTIMAS_UNIDADES'" [class.out]="st.estadoStock === 'AGOTADO'">
+                  @if (st.estadoStock === 'DISPONIBLE') {
+                    En stock ({{ st.stock }} und.)
+                  } @else if (st.estadoStock === 'ULTIMAS_UNIDADES') {
+                    ¡Quedan {{ st.stock }} und.!
+                  } @else {
+                    Sin stock actual
+                  }
+                </span>
+              }
             </div>
             <div class="item-quantity">
               <button class="qty-btn" (click)="decrementQuantity(item.product.idproducto)">
@@ -55,6 +66,62 @@
           </div>
         }
 
+        <!-- Calculadora de Envío y Entrega -->
+        <div class="shipping-tracker-box">
+          <div class="tracker-title">
+            <i class="fas fa-truck"></i> Calcula envío y fecha de entrega
+          </div>
+          <div class="tracker-input-row">
+            <input
+              type="text"
+              class="tracker-input"
+              placeholder="Ciudad o C.P. (ej. 10655, Huánuco)"
+              list="zonasEnvioDatalist"
+              [(ngModel)]="destinoQuery"
+              (keyup.enter)="calcularEnvio(true)" />
+            <datalist id="zonasEnvioDatalist">
+              @for (z of zonasEnvio; track z.idzona) {
+                <option [value]="z.codigoPostal">{{ z.ciudad }} ({{ z.departamento }})</option>
+                <option [value]="z.ciudad">{{ z.codigoPostal }} - {{ z.departamento }}</option>
+              }
+            </datalist>
+            <button type="button" class="tracker-btn" (click)="calcularEnvio(true)">Calcular</button>
+          </div>
+          @if (calculoEnvio) {
+            <div class="tracker-result">
+              <div class="tracker-line">
+                <strong>{{ calculoEnvio.ciudad }}</strong> ({{ calculoEnvio.codigoPostal }})
+                <span>{{ calculoEnvio.etiquetaTiempo }}</span>
+              </div>
+              <small class="text-muted d-block">Entrega estimada: {{ calculoEnvio.fechaEntregaEstimada }}</small>
+              @if (!calculoEnvio.envioGratis && calculoEnvio.montoFaltanteEnvioGratis > 0) {
+                <div class="free-ship-nudge">
+                  Agrega <strong>S/. {{ calculoEnvio.montoFaltanteEnvioGratis | number:'1.2-2' }}</strong> más para envío GRATIS
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Cross-sell: Otros también llevaron -->
+        @if (recomendaciones.length > 0) {
+          <div class="sidebar-cross-sell">
+            <div class="cross-title"><i class="fas fa-sparkles"></i> Otros también llevaron</div>
+            <div class="cross-list">
+              @for (rec of recomendaciones; track rec.idproducto) {
+                <div class="cross-item">
+                  <img [src]="rec.imagen_path ? ('/assets/img/imagenes/' + rec.imagen_path) : '/assets/img/imagenes/default.png'" [alt]="rec.nombre" />
+                  <div class="cross-info">
+                    <span class="cross-name" [title]="rec.nombre">{{ rec.nombre }}</span>
+                    <span class="cross-price">S/. {{ rec.precioventa | number:'1.2-2' }}</span>
+                  </div>
+                  <button type="button" class="cross-add-btn" (click)="agregarRecomendado(rec)" [disabled]="rec.stock === 0">+</button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Cart Total -->
         <div class="cart-total">
           <div class="total-row">
@@ -63,11 +130,15 @@
           </div>
           <div class="total-row">
             <span>Envío:</span>
-            <span class="shipping-free">GRATIS</span>
+            @if (!calculoEnvio || calculoEnvio.envioGratis) {
+              <span class="shipping-free">GRATIS</span>
+            } @else {
+              <span>S/. {{ calculoEnvio.costoEnvio | number:'1.2-2' }}</span>
+            }
           </div>
           <div class="total-row total-final">
             <span>Total:</span>
-            <span>S/. {{ total | number:'1.2-2' }}</span>
+            <span>S/. {{ getTotalConEnvio() | number:'1.2-2' }}</span>
           </div>
         </div>
 

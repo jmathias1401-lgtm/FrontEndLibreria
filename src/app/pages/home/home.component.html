@@ -30,19 +30,61 @@
       </span>
     </a>
 
-    <!-- Barra de Búsqueda -->
+    <!-- Barra de Búsqueda Predictiva -->
     <div class="nav-search">
-      <div class="search-box">
-        <i class="fas fa-search search-icon"></i>
-        <input 
-          type="text" 
-          placeholder="¿Qué útiles o producto estás buscando? (ej. Cuadernos, Artesco...)" 
-          [(ngModel)]="searchQuery" 
-          (input)="onSearch()" />
-        @if (searchQuery) {
-          <button class="clear-input-btn" (click)="clearSearch()" title="Borrar">
-            <i class="fas fa-times"></i>
-          </button>
+      <div class="search-wrapper">
+        <div class="search-box">
+          <i class="fas fa-search search-icon"></i>
+          <input 
+            type="text" 
+            placeholder="¿Qué útiles o producto estás buscando? (ej. Cuadernos, Artesco...)" 
+            [(ngModel)]="searchQuery" 
+            (input)="onSearch()"
+            (focus)="onSearchFocus()"
+            (blur)="ocultarSugerenciasConRetraso()" />
+          @if (searchQuery) {
+            <button class="clear-input-btn" (click)="clearSearch()" title="Borrar">
+              <i class="fas fa-times"></i>
+            </button>
+          }
+        </div>
+
+        @if (mostrarSugerencias && (sugerencias.marcas.length > 0 || sugerencias.productos.length > 0)) {
+          <div class="predictive-dropdown">
+            @if (sugerencias.marcas.length > 0) {
+              <div class="pred-section">
+                <span class="pred-section-title">Marcas relacionadas</span>
+                <div class="pred-brands-row">
+                  @for (marca of sugerencias.marcas; track marca) {
+                    <button type="button" class="pred-brand-pill" (mousedown)="seleccionarMarcaSugerida(marca)">
+                      <i class="fas fa-tag"></i> {{ marca }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (sugerencias.productos.length > 0) {
+              <div class="pred-section">
+                <span class="pred-section-title">Productos sugeridos</span>
+                @for (prod of sugerencias.productos; track prod.idproducto) {
+                  <button type="button" class="pred-item" (mousedown)="seleccionarProductoSugerido(prod)">
+                    <img [src]="prod.imagenPath ? ('/assets/img/imagenes/' + prod.imagenPath) : '/assets/img/imagenes/default.png'" [alt]="prod.nombre" class="pred-thumb">
+                    <div class="pred-info">
+                      <span class="pred-name">{{ prod.nombre }}</span>
+                      <span class="pred-meta">{{ prod.marca || 'Librería' }} • {{ prod.presentacion || 'Unidad' }}</span>
+                    </div>
+                    <div class="pred-right">
+                      <span class="pred-price">S/. {{ prod.precio | number:'1.2-2' }}</span>
+                      <span class="pred-stock" [class.out]="prod.stock === 0">
+                        {{ prod.stock > 0 ? (prod.stock + ' disp.') : 'Agotado' }}
+                      </span>
+                    </div>
+                  </button>
+                }
+              </div>
+            }
+          </div>
         }
       </div>
     </div>
@@ -239,11 +281,61 @@
         <span class="catalog-count-badge">({{ total }} productos)</span>
       </h3>
 
-      @if (isSearching || selectedCategory) {
+      @if (tieneFiltrosActivos() || selectedCategory) {
         <button class="btn btn-sm btn-outline-secondary" (click)="clearSearch()">
           <i class="fas fa-redo"></i> Restablecer filtros
         </button>
       }
+    </div>
+
+    <!-- Barra de Filtros Avanzados -->
+    <div class="advanced-filters-bar">
+      <div class="filter-group">
+        <label>Marca</label>
+        <select class="filter-control" [(ngModel)]="selectedMarca" (change)="aplicarFiltros(true)">
+          <option [ngValue]="null">Todas las marcas</option>
+          @for (marca of marcas; track marca.idlaboratorio) {
+            <option [ngValue]="marca.idlaboratorio">{{ marca.nombrelaboratorio || marca.nombreLaboratorio }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label>Presentación</label>
+        <select class="filter-control" [(ngModel)]="selectedPresentacion" (change)="aplicarFiltros(true)">
+          <option [ngValue]="null">Todas</option>
+          @for (pres of presentaciones; track pres.idpresentacion) {
+            <option [ngValue]="pres.idpresentacion">{{ pres.nombrepresentacion || pres.nombrePresentacion }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-group filter-price">
+        <label>Precio (S/.)</label>
+        <div class="price-range-inputs">
+          <input type="number" class="filter-control price-input" placeholder="Mín" min="0" [(ngModel)]="precioMin" (change)="aplicarFiltros(true)">
+          <span>–</span>
+          <input type="number" class="filter-control price-input" placeholder="Máx" min="0" [(ngModel)]="precioMax" (change)="aplicarFiltros(true)">
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label>Ordenar por</label>
+        <select class="filter-control" [(ngModel)]="sortBy" (change)="aplicarFiltros(true)">
+          <option value="">Relevancia</option>
+          <option value="precio_asc">Precio: menor a mayor</option>
+          <option value="precio_desc">Precio: mayor a menor</option>
+          <option value="stock_desc">Mayor disponibilidad</option>
+          <option value="nombre_asc">Nombre (A-Z)</option>
+        </select>
+      </div>
+
+      <div class="filter-group filter-check-wrap">
+        <label class="stock-check-label">
+          <input type="checkbox" [(ngModel)]="soloConStock" (change)="aplicarFiltros(true)">
+          <span>Solo con stock</span>
+        </label>
+      </div>
     </div>
 
     <!-- Estado de Carga (Skeletons) -->
@@ -286,6 +378,16 @@
                   <span class="pc-price">{{ product.preciocaja | number:'1.2-2' }}</span>
                 </div>
 
+                <div class="pc-delivery-hint" [class.low]="product.stock > 0 && product.stock <= 5" [class.out]="product.stock === 0">
+                  @if (product.stock > 5) {
+                    <span><i class="fas fa-check-circle"></i> En stock ({{ product.stock }}) • Entrega hoy Baños</span>
+                  } @else if (product.stock > 0) {
+                    <span><i class="fas fa-exclamation-circle"></i> ¡Últimas {{ product.stock }} und.!</span>
+                  } @else {
+                    <span><i class="fas fa-times-circle"></i> Sin stock disponible</span>
+                  }
+                </div>
+
                 <!-- Botón de compra / Control de cantidad -->
                 <div class="pc-actions">
                   @if (!addedProducts.has(product.idproducto)) {
@@ -316,7 +418,7 @@
     }
 
     <!-- Paginación Elegante -->
-    @if (!isSearching && totalPages > 1) {
+    @if (totalPages > 1) {
       <nav class="pagination-bar">
         <button class="page-btn" [disabled]="currentPage === 1" (click)="previousPage($event)">
           <i class="fas fa-chevron-left"></i> Anterior
@@ -330,6 +432,35 @@
           Siguiente <i class="fas fa-chevron-right"></i>
         </button>
       </nav>
+    }
+
+    <!-- Recomendaciones Cruzadas: "Otros también llevaron" -->
+    @if (recomendaciones.length > 0) {
+      <div class="recommendations-block">
+        <div class="rec-header">
+          <div>
+            <h4><i class="fas fa-sparkles"></i> Otros también llevaron</h4>
+            <p>Productos que suelen comprarse juntos en Librería Mathias</p>
+          </div>
+        </div>
+        <div class="rec-grid">
+          @for (rec of recomendaciones; track rec.idproducto; let idx = $index) {
+            <div class="rec-card">
+              <img [src]="getProductImage(rec, idx)" [alt]="rec.nombre" loading="lazy">
+              <div class="rec-info">
+                <span class="rec-lab">{{ rec.laboratorio?.nombrelaboratorio || rec.laboratorio?.nombreLaboratorio || 'Librería' }}</span>
+                <h5 [title]="rec.nombre">{{ rec.nombre }}</h5>
+                <div class="rec-bottom">
+                  <span class="rec-price">S/. {{ rec.preciocaja | number:'1.2-2' }}</span>
+                  <button type="button" class="btn-rec-add" (click)="addToCart(rec)" [disabled]="rec.stock === 0">
+                    <i class="fas fa-plus"></i> Agregar
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
     }
   </div>
 </section>

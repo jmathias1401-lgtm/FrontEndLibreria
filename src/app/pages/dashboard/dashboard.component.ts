@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { VentasService, DashboardKpiResponse } from '../../services/ventas.service';
+import { MarketingService, MarketingKpiResponse } from '../../services/marketing.service';
 import { Venta } from '../../models/venta.model';
 import Chart from 'chart.js/auto';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
@@ -38,12 +39,14 @@ export class DashboardComponent implements OnInit, AfterViewInit {
 
   // Real-Time KPIs (Fase 1)
   kpis: DashboardKpiResponse | null = null;
+  marketingKpis: MarketingKpiResponse | null = null;
   cargandoKpis: boolean = false;
   ultimaActualizacion: string = '';
 
   constructor(
     private ventasService: VentasService,
-    private detalleVentaService: DetalleVentaService
+    private detalleVentaService: DetalleVentaService,
+    private marketingService: MarketingService
   ) {}
 
   ngOnInit(): void {
@@ -52,8 +55,20 @@ export class DashboardComponent implements OnInit, AfterViewInit {
     this.loadProductPerformance();
   }
 
+  cargarMarketingKpis(): void {
+    this.marketingService.obtenerKpisMarketing().subscribe({
+      next: (data) => {
+        this.marketingKpis = data;
+      },
+      error: (err) => {
+        console.error('Error cargando KPIs de marketing:', err);
+      }
+    });
+  }
+
   cargarKpisTiempoReal(): void {
     this.cargandoKpis = true;
+    this.cargarMarketingKpis();
     this.ventasService.getKpisTiempoReal().subscribe({
       next: (data) => {
         this.kpis = data;

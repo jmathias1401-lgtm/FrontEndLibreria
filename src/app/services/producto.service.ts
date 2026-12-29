@@ -1,9 +1,21 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ProductList } from '../models/product';
 import { Producto } from '../models/producto';
 import { environment } from '../../environments/environment';
+
+export interface ProductoFiltros {
+  page?: number;
+  xpage?: number;
+  search?: string;
+  idLaboratorio?: number | null;
+  idPresentacion?: number | null;
+  precioMin?: number | null;
+  precioMax?: number | null;
+  soloConStock?: boolean;
+  sortBy?: string;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -37,6 +49,36 @@ export class ProductoService {
 
   getProductosBySearch(search: string) {
     return this.http.get<ProductList>(`${this.url}&search=${search}`);
+  }
+
+  getProductosFiltrados(filtros: ProductoFiltros): Observable<ProductList> {
+    let params = new HttpParams()
+      .set('page', String(filtros.page ?? 1))
+      .set('xpage', String(filtros.xpage ?? 10));
+
+    if (filtros.search && filtros.search.trim()) {
+      params = params.set('search', filtros.search.trim());
+    }
+    if (filtros.idLaboratorio != null && filtros.idLaboratorio > 0) {
+      params = params.set('idLaboratorio', String(filtros.idLaboratorio));
+    }
+    if (filtros.idPresentacion != null && filtros.idPresentacion > 0) {
+      params = params.set('idPresentacion', String(filtros.idPresentacion));
+    }
+    if (filtros.precioMin != null && filtros.precioMin >= 0) {
+      params = params.set('precioMin', String(filtros.precioMin));
+    }
+    if (filtros.precioMax != null && filtros.precioMax > 0) {
+      params = params.set('precioMax', String(filtros.precioMax));
+    }
+    if (filtros.soloConStock) {
+      params = params.set('soloConStock', 'true');
+    }
+    if (filtros.sortBy && filtros.sortBy.trim()) {
+      params = params.set('sortBy', filtros.sortBy.trim());
+    }
+
+    return this.http.get<ProductList>(this.baseUrl, { params });
   }
 
   getProductosByCodBarra(codBarra: string) {
