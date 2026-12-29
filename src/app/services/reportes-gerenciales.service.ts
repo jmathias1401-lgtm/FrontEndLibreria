@@ -42,6 +42,9 @@ export interface PulsoEjecutivo {
   digitalHoy: number;
   efectivoPct: number;
   digitalPct: number;
+  creditoHoyMonto?: number;
+  creditoHoyCantidad?: number;
+  facturadoTotalHoy?: number;
   desglosePagosHoy: MetodoPagoItem[];
 
   anulacionesHoyCantidad: number;
