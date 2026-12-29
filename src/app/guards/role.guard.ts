@@ -58,6 +58,7 @@ export class RoleGuard implements CanActivate {
         'client-form', 
         'pos', 
         'ventas', 
+        'cotizaciones', 
         'productos', 
         'clientes', 
         'reports', 

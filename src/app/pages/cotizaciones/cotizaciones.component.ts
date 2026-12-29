@@ -1,9 +1,11 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { CotizacionService } from '../../services/cotizacion.service';
 import { ClienteService } from '../../services/cliente.service';
 import { ProductoService } from '../../services/producto.service';
+import { AuthService } from '../../services/auth.service';
 import {
   Cotizacion,
   CotizacionRequest,
@@ -43,6 +45,7 @@ export class CotizacionesComponent implements OnInit {
   busquedaProducto: string = '';
   cargando: boolean = false;
   guardando: boolean = false;
+  esAdmin: boolean = false;
 
   // Formulario de cotización visible
   editandoId: number | null = null;
@@ -58,10 +61,16 @@ export class CotizacionesComponent implements OnInit {
   constructor(
     private cotizacionService: CotizacionService,
     private clienteService: ClienteService,
-    private productoService: ProductoService
+    private productoService: ProductoService,
+    private authService: AuthService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
+    const token: any = this.authService.getDecodedToken();
+    const cargoId = Number(token?.idcargo ?? token?.cargoId ?? token?.cargo?.idcargo ?? 0);
+    const rol = String(token?.rol ?? token?.role ?? token?.cargo?.nombrecargo ?? '').toUpperCase();
+    this.esAdmin = cargoId === 1 || rol.includes('ADMIN');
     this.inicializarFechaVencimiento();
     this.cargarCotizaciones();
     this.cargarClientes();
@@ -287,8 +296,9 @@ export class CotizacionesComponent implements OnInit {
     if (!cot?.cliente) return 'Cliente General';
     const p: any = (cot.cliente as any).persona || cot.cliente;
     const razon = p.razonsocial || p.razonSocial || '';
-    const nombres = `${p.nombres || ''} ${p.apellidos || ''}`.trim();
-    return (razon || nombres || 'Cliente').trim();
+    const nombrePersona = [p.nombre, p.paterno, p.materno].filter(Boolean).join(' ').trim();
+    const nombresAlt = [p.nombres, p.apellidos].filter(Boolean).join(' ').trim();
+    return (razon || nombrePersona || nombresAlt || 'Cliente').trim();
   }
 
   cargarParaEditar(cot: Cotizacion): void {
@@ -296,7 +306,7 @@ export class CotizacionesComponent implements OnInit {
     this.clienteSeleccionadoId = cot.cliente?.idcliente ?? null;
     this.clienteNombre = this.getNombreCliente(cot);
     const p: any = (cot.cliente as any)?.persona || cot.cliente;
-    this.clienteDni = p?.numerodocumento || p?.numeroDocumento || '';
+    this.clienteDni = String(p?.dni || p?.ruc || p?.numerodocumento || p?.numeroDocumento || '');
     this.observaciones = cot.observaciones || '';
     this.descuentoGlobal = cot.descuento || 0;
     if (cot.fechaVencimiento) {
@@ -379,7 +389,7 @@ export class CotizacionesComponent implements OnInit {
     const num = `${cot.serie || 'COT'}-${cot.correlativo || cot.idcotizacion}`;
     const clienteNombre = this.getNombreCliente(cot);
     const p: any = (cot.cliente as any)?.persona || cot.cliente;
-    const docCliente = p?.numerodocumento || p?.numeroDocumento || '-';
+    const docCliente = p?.dni || p?.ruc || p?.numerodocumento || p?.numeroDocumento || '-';
     const fechaEmision = cot.fechaEmision ? new Date(cot.fechaEmision).toLocaleDateString('es-PE') : '-';
     const fechaVenc = cot.fechaVencimiento ? new Date(cot.fechaVencimiento).toLocaleDateString('es-PE') : '-';
 
@@ -462,6 +472,75 @@ export class CotizacionesComponent implements OnInit {
       win.document.open();
       win.document.write(html);
       win.document.close();
+    }
+  }
+
+  convertirAVenta(cot: Cotizacion): void {
+    if (!cot.detalles || cot.detalles.length === 0) {
+      alert('La cotización no tiene productos para vender.');
+      return;
+    }
+
+    const sinStock: string[] = [];
+    const itemsMapeados = cot.detalles.map((d) => {
+      const prod: any = d.producto || {};
+      let cantidadFinal = d.unidades;
+      let tipoPrecio: 'precioventa' | 'precioblister' | 'preciocaja' = 'precioventa';
+
+      if (prod.preciocaja && Number(d.costounidad) === Number(prod.preciocaja)) {
+        cantidadFinal = d.unidades * 100;
+        tipoPrecio = 'preciocaja';
+      } else if (prod.precioblister && Number(d.costounidad) === Number(prod.precioblister)) {
+        cantidadFinal = d.unidades * 12;
+        tipoPrecio = 'precioblister';
+      }
+
+      const stockActual = Number(prod.stock ?? 0);
+      if (cantidadFinal > stockActual) {
+        sinStock.push(
+          `• ${prod.nombre || 'Producto'}: requiere ${cantidadFinal} unid., disponible ${stockActual}`
+        );
+      }
+
+      const precioUnitarioFinal =
+        cantidadFinal > 0 ? Number((d.total / cantidadFinal).toFixed(4)) : d.costounidad;
+
+      return {
+        idproducto: prod.idproducto,
+        nombre: prod.nombre || 'Producto',
+        producto: prod,
+        productoOriginal: prod,
+        stockDisponible: stockActual,
+        cantidad: cantidadFinal,
+        precioUnitario: precioUnitarioFinal,
+        tipoPrecio,
+        subtotal: d.total
+      };
+    });
+
+    if (sinStock.length > 0) {
+      alert(
+        `No hay stock suficiente para ejecutar la venta:\n\n${sinStock.join('\n')}`
+      );
+      return;
+    }
+
+    const p: any = (cot.cliente as any)?.persona || cot.cliente;
+    const dataVenta = {
+      cotizacionId: cot.idcotizacion,
+      clienteId: cot.cliente?.idcliente ?? null,
+      clienteNombre: this.getNombreCliente(cot),
+      clienteDni: String(p?.dni || p?.ruc || ''),
+      items: itemsMapeados
+    };
+    localStorage.setItem('cotizacion_para_venta', JSON.stringify(dataVenta));
+    if (cot.idcotizacion) {
+      this.cotizacionService.cambiarEstado(cot.idcotizacion, 'VENDIDA').subscribe({
+        next: () => this.router.navigate(['/pos']),
+        error: () => this.router.navigate(['/pos'])
+      });
+    } else {
+      this.router.navigate(['/pos']);
     }
   }
 }

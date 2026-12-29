@@ -95,6 +95,7 @@ export class PosComponent implements OnInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
+    this.cargarCotizacionPendiente();
     this.authService.currentUser$.subscribe(user => {
       if (user?.nombreusuario) {
         this.currentUserName = user.nombreusuario;
@@ -386,6 +387,25 @@ export class PosComponent implements OnInit, OnDestroy {
     this.clienteId = 4;
     this.clienteNombre = 'PÚBLICO GENERAL';
     this.clienteDni = '';
+  }
+
+  private cargarCotizacionPendiente(): void {
+    const raw = localStorage.getItem('cotizacion_para_venta');
+    if (!raw) return;
+    localStorage.removeItem('cotizacion_para_venta');
+    try {
+      const data = JSON.parse(raw);
+      if (data.clienteId) {
+        this.clienteId = data.clienteId;
+        this.clienteNombre = data.clienteNombre || 'Cliente';
+        this.clienteDni = data.clienteDni || '';
+      }
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        this.cart = data.items;
+        this.calcularTotales();
+        this.toastr.info('Cotización cargada en el POS lista para cobrar');
+      }
+    } catch {}
   }
 
   buscarDniCliente(): void {

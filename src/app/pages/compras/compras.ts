@@ -68,7 +68,7 @@ export class ComprasComponent implements OnInit, OnDestroy {
     private detalleCompraService: DetalleCompraService,
     private dialog: MatDialog,
     private toastr: ToastrService
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     this.setupDebouncedSearch();
@@ -262,7 +262,7 @@ export class ComprasComponent implements OnInit, OnDestroy {
           this.registrarDetallesYActualizarStock(idCompra);
         } else {
           this.procesoEnCurso = false;
-          this.toastr.error('Error: No se recibió confirmación del identificador de compra.');
+          this.toastr.error('Error: Compra cancelada serie o correlativo duplicado.');
         }
       },
       error: (err) => {

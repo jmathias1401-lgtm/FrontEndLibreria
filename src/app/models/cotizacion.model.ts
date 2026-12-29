@@ -25,7 +25,7 @@ export interface Cotizacion {
   igv: number;
   total: number;
   observaciones?: string;
-  estadoCotizacion?: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA' | 'CONVERTIDA' | string;
+  estadoCotizacion?: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA' | 'VENDIDA' | string;
   cliente?: {
     idcliente: number;
     nombres?: string;

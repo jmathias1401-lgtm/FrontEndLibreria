@@ -164,6 +164,7 @@
                         min="0"
                         step="0.1"
                         class="form-control form-control-sm"
+                        [disabled]="!esAdmin"
                         [(ngModel)]="item.descuentounidad"
                         (ngModelChange)="recalcularItem(item)"
                       />
@@ -209,6 +210,7 @@
                     step="0.5"
                     class="form-control form-control-sm text-right"
                     style="width: 100px;"
+                    [disabled]="!esAdmin"
                     [(ngModel)]="descuentoGlobal"
                   />
                 </div>
@@ -245,7 +247,7 @@
             <option value="PENDIENTE">PENDIENTE</option>
             <option value="APROBADA">APROBADA</option>
             <option value="RECHAZADA">RECHAZADA</option>
-            <option value="CONVERTIDA">CONVERTIDA</option>
+            <option value="VENDIDA">VENDIDA</option>
           </select>
         </div>
       </div>
@@ -277,7 +279,7 @@
                     'badge-warning': cot.estadoCotizacion === 'PENDIENTE',
                     'badge-success': cot.estadoCotizacion === 'APROBADA',
                     'badge-danger': cot.estadoCotizacion === 'RECHAZADA',
-                    'badge-info': cot.estadoCotizacion === 'CONVERTIDA'
+                    'badge-info': cot.estadoCotizacion === 'VENDIDA'
                   }"
                 >
                   {{ cot.estadoCotizacion }}
@@ -285,10 +287,13 @@
               </td>
               <td class="text-right font-weight-bold">S/ {{ cot.total | number:'1.2-2' }}</td>
               <td class="text-center">
+                <button class="btn btn-xs btn-primary mr-1" title="Ejecutar Venta en POS" (click)="convertirAVenta(cot)">
+                  <i class="fas fa-cash-register"></i>
+                </button>
                 <button class="btn btn-xs btn-info mr-1" title="Editar" (click)="cargarParaEditar(cot)">
                   <i class="fas fa-edit"></i>
                 </button>
-                <button class="btn btn-xs btn-success mr-1" title="Aprobar" (click)="cambiarEstado(cot, 'APROBADA')">
+                <button *ngIf="esAdmin" class="btn btn-xs btn-success mr-1" title="Aprobar" (click)="cambiarEstado(cot, 'APROBADA')">
                   <i class="fas fa-check"></i>
                 </button>
                 <button class="btn btn-xs btn-outline-danger mr-1" title="Descargar PDF" (click)="descargarPdf(cot)">
