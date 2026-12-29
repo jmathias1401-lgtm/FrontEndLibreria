@@ -1,0 +1,462 @@
+<div class="content-header py-2">
+  <div class="container-fluid">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+      <div>
+        <h4 class="m-0 font-weight-bold text-dark">
+          <i class="fas fa-shield-alt text-primary mr-2"></i> Dashboards de Decisión &amp; Control de Riesgos
+        </h4>
+        <small class="text-muted">Semáforo operativo:
+          <span class="semaforo-dot dot-verde"></span> Verde (Normal)
+          <span class="semaforo-dot dot-ambar ml-2"></span> Ámbar (Precaución)
+          <span class="semaforo-dot dot-rojo ml-2"></span> Rojo (Acción obligatoria hoy)
+        </small>
+      </div>
+      <div class="mt-2 mt-sm-0">
+        <a routerLink="/dashboard" class="btn btn-sm btn-outline-secondary mr-2">
+          <i class="fas fa-tachometer-alt mr-1"></i> Pulso del Día
+        </a>
+        <button class="btn btn-sm btn-primary" (click)="cargarTabActual()" [disabled]="loading">
+          <i class="fas fa-sync-alt mr-1" [class.fa-spin]="loading"></i> Actualizar
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-pills mb-3 bg-white p-2 rounded shadow-xs border">
+      <li class="nav-item mr-2">
+        <button class="nav-link" [class.active]="activeTab === 'inventario'" (click)="cambiarTab('inventario')">
+          <i class="fas fa-boxes mr-1"></i> Riesgo de Inventario
+        </button>
+      </li>
+      <li class="nav-item mr-2">
+        <button class="nav-link" [class.active]="activeTab === 'embudo'" (click)="cambiarTab('embudo')">
+          <i class="fas fa-funnel-dollar mr-1"></i> Rendimiento Comercial &amp; Embudo
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="activeTab === 'auditoria'" (click)="cambiarTab('auditoria')">
+          <i class="fas fa-balance-scale mr-1"></i> Auditoría &amp; Salud Financiera
+        </button>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<section class="content">
+  <div class="container-fluid">
+    @if (loading) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+        <p class="mt-2 text-muted">Analizando datos históricos y operativos...</p>
+      </div>
+    }
+
+    <!-- ==================== TAB 1: RIESGO DE INVENTARIO ==================== -->
+    @if (!loading && activeTab === 'inventario' && riesgo) {
+      <div class="row mb-3">
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card border-left-primary">
+            <div class="kpi-label">Valor Inventario (Costo)</div>
+            <div class="kpi-value">S/ {{ riesgo.valorInventarioCosto | number:'1.2-2' }}</div>
+            <small class="text-muted">Cobertura prom.: {{ riesgo.coberturaPromedioDias }} días</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card border-left-danger">
+            <div class="kpi-label">Top Sellers en Quiebre (&lt;{{ riesgo.diasStockoutCritico }}d)</div>
+            <div class="kpi-value text-danger">{{ riesgo.totalRojo }}</div>
+            <small class="text-muted">Ámbar (≤{{ riesgo.diasStockoutAmbar }}d): {{ riesgo.totalAmbar }}</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card border-left-warning">
+            <div class="kpi-label">Stock Muerto (+{{ riesgo.diasStockMuertoFiltro }}d)</div>
+            <div class="kpi-value text-warning">{{ riesgo.totalProductosMuertos }}</div>
+            <small class="text-muted">Sin venta en el período</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card border-left-danger">
+            <div class="kpi-label">Capital Atrapado</div>
+            <div class="kpi-value text-danger">S/ {{ riesgo.capitalAtrapadoTotal | number:'1.2-2' }}</div>
+            <small class="text-muted">Sugerido: combo / liquidación</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top 20 Stockout -->
+      <div class="card shadow-xs mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <h6 class="m-0 font-weight-bold text-danger">
+            <i class="fas fa-exclamation-triangle mr-1"></i> Alerta de Quiebre de Stock (Top 20 Rotación)
+          </h6>
+          <a routerLink="/compras" class="btn btn-xs btn-danger">Emitir Compra / Reposición</a>
+        </div>
+        <div class="card-body table-responsive p-0">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="thead-light">
+              <tr>
+                <th>Estado</th>
+                <th>Producto</th>
+                <th>Marca</th>
+                <th class="text-right">Stock</th>
+                <th class="text-right">Vend. 30d</th>
+                <th class="text-right">Prom./Día</th>
+                <th class="text-right">Días Stock</th>
+                <th class="text-right">Últ. Costo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of riesgo.top20Stockout; track item.idproducto) {
+                <tr>
+                  <td><span class="badge-semaforo" [ngClass]="badgeClass(item.semaforo)">{{ item.semaforo }}</span></td>
+                  <td class="font-weight-semibold">{{ item.nombre }}</td>
+                  <td class="text-muted small">{{ item.marca }}</td>
+                  <td class="text-right font-weight-bold">{{ item.stockActual }}</td>
+                  <td class="text-right">{{ item.unidadesVendidas30d }}</td>
+                  <td class="text-right">{{ item.ventaDiariaProm | number:'1.2-2' }}</td>
+                  <td class="text-right font-weight-bold" [class.text-danger]="item.semaforo === 'ROJO'">{{ item.diasStockRestante }} d</td>
+                  <td class="text-right">S/ {{ item.ultimoCosto | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="text-center text-muted py-4">Sin ventas registradas en los últimos 30 días para proyectar quiebre.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stock Muerto -->
+      <div class="card shadow-xs">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center">
+          <h6 class="m-0 font-weight-bold text-warning">
+            <i class="fas fa-archive mr-1"></i> Reporte de Stock Muerto (Capital Atrapado)
+          </h6>
+          <div class="btn-group btn-group-sm mt-2 mt-sm-0">
+            <button class="btn" [ngClass]="diasDeadStock === 60 ? 'btn-warning' : 'btn-outline-warning'" (click)="diasDeadStock = 60; cargarRiesgoInventario()">+60 días</button>
+            <button class="btn" [ngClass]="diasDeadStock === 90 ? 'btn-warning' : 'btn-outline-warning'" (click)="diasDeadStock = 90; cargarRiesgoInventario()">+90 días</button>
+            <button class="btn" [ngClass]="diasDeadStock === 180 ? 'btn-warning' : 'btn-outline-warning'" (click)="diasDeadStock = 180; cargarRiesgoInventario()">+180 días</button>
+          </div>
+        </div>
+        <div class="card-body table-responsive p-0" style="max-height: 460px;">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="thead-light">
+              <tr>
+                <th>Estado</th>
+                <th>Producto</th>
+                <th>Marca</th>
+                <th class="text-right">Stock</th>
+                <th class="text-right">Costo Unit.</th>
+                <th class="text-right">Capital Atrapado</th>
+                <th>Última Venta</th>
+                <th class="text-right">Días sin venta</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of riesgo.stockMuerto; track item.idproducto) {
+                <tr>
+                  <td><span class="badge-semaforo" [ngClass]="badgeClass(item.semaforo)">{{ item.semaforo }}</span></td>
+                  <td class="font-weight-semibold">{{ item.nombre }}</td>
+                  <td class="text-muted small">{{ item.marca }}</td>
+                  <td class="text-right">{{ item.stock }}</td>
+                  <td class="text-right">S/ {{ item.costoUnitario | number:'1.2-2' }}</td>
+                  <td class="text-right font-weight-bold text-danger">S/ {{ item.capitalAtrapado | number:'1.2-2' }}</td>
+                  <td>{{ item.ultimaVenta }}</td>
+                  <td class="text-right">{{ item.diasSinVenta }} d</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="text-center text-muted py-4">Excelente: no hay stock muerto con ese rango.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- ==================== TAB 2: EMBUDO COMERCIAL ==================== -->
+    @if (!loading && activeTab === 'embudo' && embudo) {
+      <div class="row mb-3">
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between">
+              <span class="kpi-label">Conversión Cotizaciones</span>
+              <span class="badge-semaforo" [ngClass]="badgeClass(embudo.semaforoCotizaciones)">{{ embudo.semaforoCotizaciones }}</span>
+            </div>
+            <div class="kpi-value">{{ embudo.tasaConversionPct | number:'1.1-1' }}%</div>
+            <small class="text-muted">{{ embudo.cotizacionesConvertidas }} / {{ embudo.totalCotizaciones }} cerradas • {{ embudo.cotizacionesPendientesMas48h }} &gt;48h</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between">
+              <span class="kpi-label">Ticket Promedio (AOV)</span>
+              <span class="badge-semaforo" [ngClass]="badgeClass(embudo.semaforoAov)">{{ embudo.semaforoAov }}</span>
+            </div>
+            <div class="kpi-value">S/ {{ (embudo.ticketPromedioHoy > 0 ? embudo.ticketPromedioHoy : embudo.ticketPromedioMes) | number:'1.2-2' }}</div>
+            <small class="text-muted">Mes: S/ {{ embudo.ticketPromedioMes | number:'1.2-2' }} • Hoy: S/ {{ embudo.ticketPromedioHoy | number:'1.2-2' }}</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card">
+            <div class="kpi-label">Unidades por Ticket</div>
+            <div class="kpi-value">{{ (embudo.unidadesPorTicketHoy > 0 ? embudo.unidadesPorTicketHoy : embudo.unidadesPorTicketMes) | number:'1.1-2' }}</div>
+            <small class="text-muted">Mes: {{ embudo.unidadesPorTicketMes | number:'1.1-2' }} und./venta</small>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-2">
+          <div class="kpi-card">
+            <div class="kpi-label">Zero-Results Web</div>
+            <div class="kpi-value text-danger">{{ embudo.totalZeroResultsWeb }}</div>
+            <small class="text-muted">{{ embudo.tasaZeroResultsPct | number:'1.1-1' }}% de {{ embudo.totalBusquedasWeb }} búsquedas</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <!-- Zero-Results -->
+        <div class="col-md-5 mb-3">
+          <div class="card shadow-xs h-100">
+            <div class="card-header bg-white">
+              <h6 class="m-0 font-weight-bold text-primary">
+                <i class="fas fa-search-minus mr-1"></i> Búsquedas sin Resultados (Demanda Confirmada)
+              </h6>
+            </div>
+            <div class="card-body table-responsive p-0">
+              <table class="table table-sm mb-0">
+                <thead class="thead-light">
+                  <tr>
+                    <th>Término Buscado</th>
+                    <th class="text-right">Intentos</th>
+                    <th>Última vez</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (z of embudo.topZeroResults; track z.termino) {
+                    <tr>
+                      <td class="font-weight-semibold">{{ z.termino }}</td>
+                      <td class="text-right"><span class="badge badge-danger">{{ z.intentos }}</span></td>
+                      <td class="small text-muted">{{ z.ultimaFecha }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="3" class="text-center text-muted py-4">Sin búsquedas fallidas registradas aún.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desempeño por Vendedor -->
+        <div class="col-md-7 mb-3">
+          <div class="card shadow-xs h-100">
+            <div class="card-header bg-white">
+              <h6 class="m-0 font-weight-bold text-success">
+                <i class="fas fa-user-tie mr-1"></i> Desempeño por Vendedor (Mes Actual)
+              </h6>
+            </div>
+            <div class="card-body table-responsive p-0">
+              <table class="table table-sm table-hover mb-0">
+                <thead class="thead-light">
+                  <tr>
+                    <th>Estado</th>
+                    <th>Vendedor</th>
+                    <th class="text-right">Ventas</th>
+                    <th class="text-right">Monto Mes</th>
+                    <th class="text-right">Margen Prom.</th>
+                    <th class="text-right">Desc.</th>
+                    <th class="text-right">Cot. Pend.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (v of embudo.desempenoVendedores; track v.idEmpleado) {
+                    <tr>
+                      <td><span class="badge-semaforo" [ngClass]="badgeClass(v.semaforo)">{{ v.semaforo }}</span></td>
+                      <td class="font-weight-semibold">{{ v.vendedor }}</td>
+                      <td class="text-right">{{ v.ventasCerradasMes }}</td>
+                      <td class="text-right font-weight-bold">S/ {{ v.montoVendidoMes | number:'1.2-2' }}</td>
+                      <td class="text-right" [class.text-danger]="v.margenPromedioPct > 0 && v.margenPromedioPct < 10">{{ v.margenPromedioPct | number:'1.1-1' }}%</td>
+                      <td class="text-right">S/ {{ v.descuentosAplicadosMes | number:'1.2-2' }}</td>
+                      <td class="text-right">{{ v.cotizacionesPendientes }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Sin vendedores registrados.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ==================== TAB 3: AUDITORÍA FINANCIERA ==================== -->
+    @if (!loading && activeTab === 'auditoria' && auditoria) {
+      <div class="row mb-3">
+        <div class="col-md-4 mb-2">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between">
+              <span class="kpi-label">Cuentas por Cobrar</span>
+              <span class="badge-semaforo" [ngClass]="badgeClass(auditoria.semaforoCreditos)">{{ auditoria.semaforoCreditos }}</span>
+            </div>
+            <div class="kpi-value">S/ {{ auditoria.totalPorCobrar | number:'1.2-2' }}</div>
+            <small class="text-muted">1-15d: S/ {{ auditoria.monto1a15Dias | number:'1.0-0' }} • 16-30d: S/ {{ auditoria.monto16a30Dias | number:'1.0-0' }} • +30d: <strong class="text-danger">S/ {{ auditoria.montoMas30Dias | number:'1.0-0' }}</strong></small>
+          </div>
+        </div>
+        <div class="col-md-4 mb-2">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between">
+              <span class="kpi-label">Ventas Bajo Costo / Margen &lt;{{ auditoria.margenMinimoUmbral }}%</span>
+              <span class="badge-semaforo" [ngClass]="badgeClass(auditoria.semaforoMargen)">{{ auditoria.semaforoMargen }}</span>
+            </div>
+            <div class="kpi-value text-danger">{{ auditoria.ventasBajoCostoCount }} <small class="text-muted font-weight-normal">bajo costo</small></div>
+            <small class="text-muted">Margen bajo (&lt;{{ auditoria.margenMinimoUmbral }}%): {{ auditoria.ventasMargenBajoCount }} ítems (60d)</small>
+          </div>
+        </div>
+        <div class="col-md-4 mb-2">
+          <div class="kpi-card">
+            <div class="d-flex justify-content-between">
+              <span class="kpi-label">Comprobantes Electrónicos</span>
+              <span class="badge-semaforo" [ngClass]="badgeClass(auditoria.semaforoComprobantes)">{{ auditoria.semaforoComprobantes }}</span>
+            </div>
+            <div class="kpi-value">
+              <span class="text-success">{{ auditoria.comprobantesAceptados }}</span> /
+              <span class="text-warning">{{ auditoria.comprobantesPendientes }}</span> /
+              <span class="text-danger">{{ auditoria.comprobantesRechazados }}</span>
+            </div>
+            <small class="text-muted">Aceptados / Pendientes / Rechazados</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuentas por cobrar -->
+      <div class="card shadow-xs mb-3">
+        <div class="card-header bg-white">
+          <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-hand-holding-usd mr-1"></i> Monitor de Cuentas por Cobrar / Créditos</h6>
+        </div>
+        <div class="card-body table-responsive p-0">
+          <table class="table table-sm mb-0">
+            <thead class="thead-light">
+              <tr>
+                <th>Estado</th>
+                <th>Comprobante</th>
+                <th>Cliente</th>
+                <th>Vencimiento</th>
+                <th>Antigüedad</th>
+                <th class="text-right">Saldo</th>
+                <th style="width: 190px;">Registrar Abono</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of auditoria.cuentasPorCobrar; track c.idVenta) {
+                <tr>
+                  <td><span class="badge-semaforo" [ngClass]="badgeClass(c.semaforo)">{{ c.semaforo }}</span></td>
+                  <td class="font-weight-bold">{{ c.comprobante }}</td>
+                  <td>{{ c.cliente }} <small class="text-muted">({{ c.documento }})</small></td>
+                  <td>{{ c.fechaVencimiento }}</td>
+                  <td>{{ c.rangoAntiguedad }} ({{ c.diasAtraso }}d)</td>
+                  <td class="text-right font-weight-bold text-danger">S/ {{ c.saldoPendiente | number:'1.2-2' }}</td>
+                  <td>
+                    <div class="input-group input-group-sm">
+                      <input type="number" class="form-control" placeholder="Monto" [(ngModel)]="abonoMontos[c.idVenta]">
+                      <div class="input-group-append">
+                        <button class="btn btn-success" (click)="abonar(c.idVenta, c.saldoPendiente)">Abonar</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-center text-muted py-3">Sin créditos pendientes por cobrar.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Alertas de margen -->
+      <div class="card shadow-xs mb-3">
+        <div class="card-header bg-white">
+          <h6 class="m-0 font-weight-bold text-danger"><i class="fas fa-arrow-down mr-1"></i> Alertas de Venta Bajo Costo o Margen Mínimo (60 días)</h6>
+        </div>
+        <div class="card-body table-responsive p-0" style="max-height: 360px;">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="thead-light">
+              <tr>
+                <th>Estado</th>
+                <th>Fecha</th>
+                <th>Comprobante</th>
+                <th>Producto</th>
+                <th>Vendedor</th>
+                <th class="text-right">PV Unit.</th>
+                <th class="text-right">Costo</th>
+                <th class="text-right">Margen</th>
+                <th class="text-right">Pérdida Est.</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of auditoria.alertasMargen; track m.idVenta + '-' + m.producto) {
+                <tr>
+                  <td><span class="badge-semaforo" [ngClass]="badgeClass(m.semaforo)">{{ m.semaforo }}</span></td>
+                  <td class="small">{{ m.fechaVenta }}</td>
+                  <td>{{ m.comprobante }}</td>
+                  <td class="small font-weight-semibold">{{ m.producto }}</td>
+                  <td class="small text-muted">{{ m.vendedor }}</td>
+                  <td class="text-right">S/ {{ m.precioVentaUnitario | number:'1.2-2' }}</td>
+                  <td class="text-right">S/ {{ m.costoCompraUnitario | number:'1.2-2' }}</td>
+                  <td class="text-right font-weight-bold" [class.text-danger]="m.margenPct < 0">{{ m.margenPct | number:'1.1-1' }}%</td>
+                  <td class="text-right text-danger font-weight-bold">S/ {{ m.perdidaEstimada | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="text-center text-muted py-3">Sin ventas bajo costo ni bajo el margen mínimo.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Comprobantes electrónicos -->
+      <div class="card shadow-xs">
+        <div class="card-header bg-white">
+          <h6 class="m-0 font-weight-bold text-info"><i class="fas fa-file-invoice mr-1"></i> Estado de Comprobantes Electrónicos (Facturas &amp; Boletas)</h6>
+        </div>
+        <div class="card-body table-responsive p-0" style="max-height: 360px;">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="thead-light">
+              <tr>
+                <th>Estado</th>
+                <th>Tipo</th>
+                <th>Comprobante</th>
+                <th>Fecha</th>
+                <th>Cliente</th>
+                <th class="text-right">Total</th>
+                <th>SUNAT</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (comp of auditoria.comprobantesElectronicos; track comp.idVenta) {
+                <tr>
+                  <td><span class="badge-semaforo" [ngClass]="badgeClass(comp.semaforo)">{{ comp.semaforo }}</span></td>
+                  <td class="small">{{ comp.tipoComprobante }}</td>
+                  <td class="font-weight-bold">{{ comp.comprobante }}</td>
+                  <td class="small">{{ comp.fechaVenta }}</td>
+                  <td class="small">{{ comp.cliente }}</td>
+                  <td class="text-right">S/ {{ comp.total | number:'1.2-2' }}</td>
+                  <td><span class="badge badge-light border">{{ comp.estadoSunat }}</span></td>
+                  <td>
+                    @if (comp.estadoSunat !== 'ACEPTADO') {
+                      <button class="btn btn-xs btn-success mr-1" (click)="cambiarEstadoSunat(comp.idVenta, 'ACEPTADO')">Marcar Aceptado</button>
+                    } @else {
+                      <button class="btn btn-xs btn-outline-warning" (click)="cambiarEstadoSunat(comp.idVenta, 'PENDIENTE')">Revisar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="text-center text-muted py-3">Sin facturas ni boletas registradas.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </div>
+</section>

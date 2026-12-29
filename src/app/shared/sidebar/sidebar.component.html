@@ -176,6 +176,26 @@
                   <p>Auditoría Kardex & Mermas</p>
                 </a>
               </li>
+              @if (isAdministrador) {
+                <li class="nav-item">
+                  <a routerLink="/reports/riesgo-inventario" class="nav-link">
+                    <i class="far fa-circle nav-icon text-danger"></i>
+                    <p>Riesgo de Inventario</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a routerLink="/reports/embudo-comercial" class="nav-link">
+                    <i class="far fa-circle nav-icon text-primary"></i>
+                    <p>Embudo Comercial</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a routerLink="/reports/auditoria-financiera" class="nav-link">
+                    <i class="far fa-circle nav-icon text-info"></i>
+                    <p>Auditoría Financiera</p>
+                  </a>
+                </li>
+              }
             </ul>
           </li>
 

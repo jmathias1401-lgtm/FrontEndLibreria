@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { VentasService, DashboardKpiResponse } from '../../services/ventas.service';
 import { MarketingService, MarketingKpiResponse } from '../../services/marketing.service';
+import { PulsoEjecutivo, ReportesGerencialesService } from '../../services/reportes-gerenciales.service';
 import { Venta } from '../../models/venta.model';
 import Chart from 'chart.js/auto';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
@@ -40,19 +41,57 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   // Real-Time KPIs (Fase 1)
   kpis: DashboardKpiResponse | null = null;
   marketingKpis: MarketingKpiResponse | null = null;
+  pulso: PulsoEjecutivo | null = null;
+  editandoMeta: boolean = false;
+  metaDiariaInput: number = 1500;
   cargandoKpis: boolean = false;
   ultimaActualizacion: string = '';
 
   constructor(
     private ventasService: VentasService,
     private detalleVentaService: DetalleVentaService,
-    private marketingService: MarketingService
+    private marketingService: MarketingService,
+    private reportesGerencialesService: ReportesGerencialesService
   ) {}
 
   ngOnInit(): void {
     this.cargarKpisTiempoReal();
     this.loadSalesData();
     this.loadProductPerformance();
+  }
+
+  cargarPulsoEjecutivo(): void {
+    this.reportesGerencialesService.getPulsoEjecutivo().subscribe({
+      next: (data) => {
+        this.pulso = data;
+        this.metaDiariaInput = data.metaDiaria;
+      },
+      error: (err) => {
+        console.error('Error cargando pulso ejecutivo:', err);
+      }
+    });
+  }
+
+  guardarMetaDiaria(): void {
+    if (!this.metaDiariaInput || this.metaDiariaInput <= 0) return;
+    this.reportesGerencialesService.actualizarConfiguracion({ metaDiaria: this.metaDiariaInput }).subscribe({
+      next: () => {
+        this.editandoMeta = false;
+        this.cargarPulsoEjecutivo();
+      }
+    });
+  }
+
+  semaforoBadgeClass(sem?: string): string {
+    if (sem === 'ROJO') return 'badge-danger';
+    if (sem === 'AMBAR') return 'badge-warning text-dark';
+    return 'badge-success';
+  }
+
+  semaforoBorderClass(sem?: string): string {
+    if (sem === 'ROJO') return 'border-danger';
+    if (sem === 'AMBAR') return 'border-warning';
+    return 'border-success';
   }
 
   cargarMarketingKpis(): void {
@@ -69,6 +108,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
   cargarKpisTiempoReal(): void {
     this.cargandoKpis = true;
     this.cargarMarketingKpis();
+    this.cargarPulsoEjecutivo();
     this.ventasService.getKpisTiempoReal().subscribe({
       next: (data) => {
         this.kpis = data;

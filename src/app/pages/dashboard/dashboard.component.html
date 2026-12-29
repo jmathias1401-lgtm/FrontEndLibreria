@@ -39,6 +39,137 @@
 <!-- Main content -->
 <section class="content">
   <div class="container-fluid">
+    <!-- ========== 1. PULSO EJECUTIVO EN TIEMPO REAL (SEMÁFORO 3 COLORES) ========== -->
+    @if (pulso) {
+      <div class="card shadow-sm mb-3 border-left" [ngClass]="semaforoBorderClass(pulso.semaforoGlobal)" style="border-left-width: 5px !important;">
+        <div class="card-body py-2 px-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+            <div>
+              <span class="font-weight-bold text-dark mr-2">
+                <i class="fas fa-heartbeat mr-1 text-danger"></i> Pulso del Día
+              </span>
+              <span class="badge px-2 py-1" [ngClass]="semaforoBadgeClass(pulso.semaforoGlobal)">
+                {{ pulso.semaforoGlobal === 'ROJO' ? 'ACCIÓN OBLIGATORIA HOY' : (pulso.semaforoGlobal === 'AMBAR' ? 'PRECAUCIÓN' : 'OPERACIÓN NORMAL') }}
+              </span>
+            </div>
+            <div class="mt-2 mt-sm-0 small">
+              <a routerLink="/reports/riesgo-inventario" class="btn btn-xs btn-outline-danger mr-1"><i class="fas fa-boxes mr-1"></i>Riesgo Inv.</a>
+              <a routerLink="/reports/embudo-comercial" class="btn btn-xs btn-outline-primary mr-1"><i class="fas fa-funnel-dollar mr-1"></i>Embudo</a>
+              <a routerLink="/reports/auditoria-financiera" class="btn btn-xs btn-outline-dark"><i class="fas fa-balance-scale mr-1"></i>Auditoría</a>
+            </div>
+          </div>
+
+          <div class="row text-sm">
+            <!-- Ventas Netas vs Meta -->
+            <div class="col-md-3 col-6 mb-2 mb-md-0">
+              <div class="p-2 rounded bg-light h-100 border">
+                <div class="d-flex justify-content-between align-items-center">
+                  <small class="text-muted font-weight-bold">VENTAS VS META</small>
+                  <span class="badge" [ngClass]="semaforoBadgeClass(pulso.semaforoVentas)">{{ pulso.cumplimientoMetaPct | number:'1.0-0' }}%</span>
+                </div>
+                <div class="font-weight-bold text-dark" style="font-size: 1.15rem;">
+                  S/ {{ pulso.ventasNetasHoy | number:'1.2-2' }}
+                </div>
+                <small class="text-muted d-block">
+                  Meta: S/ {{ pulso.metaDiaria | number:'1.0-0' }}
+                  <a href="javascript:void(0)" class="ml-1" (click)="editandoMeta = !editandoMeta"><i class="fas fa-edit"></i></a>
+                </small>
+                @if (editandoMeta) {
+                  <div class="input-group input-group-sm mt-1">
+                    <input type="number" class="form-control" [(ngModel)]="metaDiariaInput">
+                    <div class="input-group-append">
+                      <button class="btn btn-primary" (click)="guardarMetaDiaria()">OK</button>
+                    </div>
+                  </div>
+                }
+                <small [ngClass]="pulso.variacionSemanalPct >= 0 ? 'text-success' : 'text-danger'">
+                  {{ pulso.variacionSemanalPct >= 0 ? '+' : '' }}{{ pulso.variacionSemanalPct | number:'1.1-1' }}% vs sem. pasada
+                </small>
+              </div>
+            </div>
+
+            <!-- Utilidad Bruta Real -->
+            <div class="col-md-3 col-6 mb-2 mb-md-0">
+              <div class="p-2 rounded bg-light h-100 border">
+                <div class="d-flex justify-content-between align-items-center">
+                  <small class="text-muted font-weight-bold">UTILIDAD BRUTA</small>
+                  <span class="badge" [ngClass]="semaforoBadgeClass(pulso.semaforoMargen)">{{ (pulso.ventasNetasHoy > 0 ? pulso.margenRealHoyPct : pulso.margenRealMesPct) | number:'1.1-1' }}%</span>
+                </div>
+                <div class="font-weight-bold text-success" style="font-size: 1.15rem;">
+                  S/ {{ pulso.utilidadBrutaHoy | number:'1.2-2' }}
+                </div>
+                <small class="text-muted d-block">Mes: S/ {{ pulso.utilidadBrutaMes | number:'1.2-2' }}</small>
+                <small class="text-muted">Costo real: {{ pulso.coberturaCostoRealPct | number:'1.0-0' }}% ítems</small>
+              </div>
+            </div>
+
+            <!-- Desglose Medio de Pago -->
+            <div class="col-md-3 col-6">
+              <div class="p-2 rounded bg-light h-100 border">
+                <small class="text-muted font-weight-bold d-block">CAJA VS DIGITAL (HOY)</small>
+                <div class="d-flex justify-content-between small mt-1">
+                  <span><i class="fas fa-money-bill-wave text-success mr-1"></i>Efectivo:</span>
+                  <strong>S/ {{ pulso.efectivoHoy | number:'1.2-2' }} ({{ pulso.efectivoPct | number:'1.0-0' }}%)</strong>
+                </div>
+                <div class="d-flex justify-content-between small">
+                  <span><i class="fas fa-mobile-alt text-primary mr-1"></i>Digital:</span>
+                  <strong>S/ {{ pulso.digitalHoy | number:'1.2-2' }} ({{ pulso.digitalPct | number:'1.0-0' }}%)</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Anulaciones y Descuentos -->
+            <div class="col-md-3 col-6">
+              <div class="p-2 rounded bg-light h-100 border">
+                <div class="d-flex justify-content-between align-items-center">
+                  <small class="text-muted font-weight-bold">ALERTAS TURNO</small>
+                  <span class="badge" [ngClass]="semaforoBadgeClass(pulso.semaforoAnulaciones)">{{ pulso.semaforoAnulaciones }}</span>
+                </div>
+                <div class="d-flex justify-content-between small mt-1">
+                  <span>Anulaciones hoy:</span>
+                  <strong [class.text-danger]="pulso.anulacionesHoyCantidad > 0">{{ pulso.anulacionesHoyCantidad }} (S/ {{ pulso.anulacionesHoyMonto | number:'1.0-0' }})</strong>
+                </div>
+                <div class="d-flex justify-content-between small">
+                  <span>Descuentos manuales:</span>
+                  <strong>{{ pulso.descuentosHoyCantidad }} (S/ {{ pulso.descuentosHoyMonto | number:'1.0-0' }})</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Matriz Resumen de Decisiones -->
+          @if (pulso.matrizDecision && pulso.matrizDecision.length > 0) {
+            <div class="table-responsive mt-2">
+              <table class="table table-sm table-bordered mb-0 bg-white" style="font-size: 0.78rem;">
+                <thead class="thead-light">
+                  <tr>
+                    <th style="width: 70px;">Estado</th>
+                    <th>Indicador</th>
+                    <th>Valor Actual</th>
+                    <th>Riesgo</th>
+                    <th>Decisión Inmediata</th>
+                    <th>Ir</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of pulso.matrizDecision; track row.indicador) {
+                    <tr>
+                      <td><span class="badge w-100" [ngClass]="semaforoBadgeClass(row.semaforo)">{{ row.semaforo }}</span></td>
+                      <td class="font-weight-bold">{{ row.indicador }}</td>
+                      <td>{{ row.valorActual }}</td>
+                      <td class="text-muted">{{ row.riesgo }}</td>
+                      <td>{{ row.decision }}</td>
+                      <td><a [routerLink]="row.ruta" class="btn btn-xs btn-outline-primary py-0">Ver</a></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
     <!-- Info boxes -->
     <div class="row">
       <!-- 1. Ventas de Hoy -->

@@ -21,6 +21,12 @@ export interface Venta {
     motivoExtorno?: string;
     fechaExtorno?: Date;
     usuarioExtorno?: string;
+    metodoPago?: string;
+    condicionPago?: string;
+    fechaVencimientoPago?: string | Date;
+    saldoPendiente?: number;
+    estadoSunat?: string;
+    observacionSunat?: string;
 }
 
 export interface ventaList {

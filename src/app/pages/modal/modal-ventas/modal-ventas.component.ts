@@ -43,6 +43,8 @@ export class ModalVentasComponent implements OnInit {
   cambio: number = 0;
   totalVentatemp: number = 0;
   metodoPago: string = 'efectivo';
+  condicionPago: 'CONTADO' | 'CREDITO' = 'CONTADO';
+  fechaVencimientoPago: string = '';
   habilitarBotones: boolean = true;
   loading: boolean = false;
   loadingMessage: string = '';
@@ -199,6 +201,10 @@ export class ModalVentasComponent implements OnInit {
           cliente: { idcliente: clienteIdFinal },
           empleado: { idempleado: this.empleadoId > 0 ? this.empleadoId : 1 },
           tipoComprobante: { idtipocomprobante: tipoComprobanteId },
+          metodoPago: (this.metodoPago || 'EFECTIVO').toUpperCase(),
+          condicionPago: this.condicionPago,
+          fechaVencimientoPago: this.condicionPago === 'CREDITO' && this.fechaVencimientoPago ? this.fechaVencimientoPago : undefined,
+          saldoPendiente: this.condicionPago === 'CREDITO' ? this.totalVenta : 0,
         };
 
         this.VentasService.saveVenta(venta).subscribe({

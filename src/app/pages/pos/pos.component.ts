@@ -472,7 +472,9 @@ export class PosComponent implements OnInit, OnDestroy {
           cliente: { idcliente: this.clienteId },
           empleado: { idempleado: this.empleadoId > 0 ? this.empleadoId : 1 },
           tipocomprobante: { idtipocomprobante: comp.id },
-          tipoComprobante: { idtipocomprobante: comp.id }
+          tipoComprobante: { idtipocomprobante: comp.id },
+          metodoPago: this.metodoPago,
+          condicionPago: 'CONTADO'
         };
 
         // 2. Guardar cabecera de la venta

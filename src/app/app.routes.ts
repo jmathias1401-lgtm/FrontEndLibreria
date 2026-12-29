@@ -20,6 +20,7 @@ import { ClientFormComponent } from './pages/client-form/client-form.component';
 import { ReportsComponent } from './pages/reports/reports.ventas/reports.component';
 import { ReportsComprasComponent } from './pages/reports/reports.compras/reports-compras.component';
 import { ReportsKardexComponent } from './pages/reports/reports.kardex/reports-kardex.component';
+import { ReportsGerencialesComponent } from './pages/reports/reports.gerenciales/reports-gerenciales.component';
 import { ClienteListComponent } from './pages/clientes/list/list.component';
 import { ClienteFormComponent } from './pages/clientes/form/form.component';
 import { ProveedorListComponent } from './pages/proveedores/list/list.component';
@@ -55,7 +56,10 @@ export const routes: Routes = [
         [
             { path: "ventas", component: ReportsComponent },
             { path: "compras", component: ReportsComprasComponent },
-            { path: 'kardex', component: ReportsKardexComponent }
+            { path: 'kardex', component: ReportsKardexComponent },
+            { path: 'riesgo-inventario', component: ReportsGerencialesComponent },
+            { path: 'embudo-comercial', component: ReportsGerencialesComponent },
+            { path: 'auditoria-financiera', component: ReportsGerencialesComponent }
         ]
     },
     {path:"ventas", component: VentaComponent, canActivate: [RoleGuard]},
