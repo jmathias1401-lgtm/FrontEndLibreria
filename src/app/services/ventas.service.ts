@@ -81,6 +81,8 @@ export class VentasService {
     fechaFin?: string;
     idTipoComprobante?: number;
     idEmpleado?: number;
+    condicionPago?: string;
+    metodoPago?: string;
   }) {
     let query = `${this.baseUrl}?page=${page}&xpage=${xpage}`;
     if (filters.serie) query += `&serie=${encodeURIComponent(filters.serie)}`;
@@ -90,6 +92,8 @@ export class VentasService {
     if (filters.fechaFin) query += `&fechaFin=${encodeURIComponent(filters.fechaFin)}`;
     if (filters.idTipoComprobante) query += `&idTipoComprobante=${filters.idTipoComprobante}`;
     if (filters.idEmpleado) query += `&idEmpleado=${filters.idEmpleado}`;
+    if (filters.condicionPago) query += `&condicionPago=${encodeURIComponent(filters.condicionPago)}`;
+    if (filters.metodoPago) query += `&metodoPago=${encodeURIComponent(filters.metodoPago)}`;
     return this.http.get<ventaList>(query);
   }
 

@@ -130,6 +130,7 @@ export class ReportsComponent implements OnInit {
   fechaInicio: string = '';
   fechaFin: string = '';
   tipoComprobanteFiltro: string = 'TODOS';
+  condicionPagoFiltro: 'TODOS' | 'CONTADO' | 'CREDITO' = 'TODOS';
   cargandoReporte: boolean = false;
   exportandoExcel: boolean = false;
 
@@ -332,7 +333,8 @@ export class ReportsComponent implements OnInit {
       search: this.filterSearch || undefined,
       fechaInicio: this.fechaInicio || undefined,
       fechaFin: this.fechaFin || undefined,
-      idEmpleado: (this.selectedEmpleadoId && this.selectedEmpleadoId > 0) ? this.selectedEmpleadoId : undefined
+      idEmpleado: (this.selectedEmpleadoId && this.selectedEmpleadoId > 0) ? this.selectedEmpleadoId : undefined,
+      condicionPago: this.condicionPagoFiltro !== 'TODOS' ? this.condicionPagoFiltro : undefined
     };
 
     this.ventasService.ListWithFilters(this.currentPage, this.itemsPerPage, filters).subscribe({
@@ -404,7 +406,8 @@ export class ReportsComponent implements OnInit {
       search: this.filterSearch || undefined,
       fechaInicio: this.fechaInicio || undefined,
       fechaFin: this.fechaFin || undefined,
-      idEmpleado: (this.selectedEmpleadoId && this.selectedEmpleadoId > 0) ? this.selectedEmpleadoId : undefined
+      idEmpleado: (this.selectedEmpleadoId && this.selectedEmpleadoId > 0) ? this.selectedEmpleadoId : undefined,
+      condicionPago: this.condicionPagoFiltro !== 'TODOS' ? this.condicionPagoFiltro : undefined
     };
 
     // Traer todos los registros del rango (hasta 2000) para exportación completa

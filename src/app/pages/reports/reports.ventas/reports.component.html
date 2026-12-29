@@ -170,10 +170,18 @@
             </select>
           </div>
 
-          <!-- Filtro de Comprobante y Buscador -->
+          <!-- Filtro de Comprobante, Condición y Buscador -->
           <div class="col-12 col-sm-6 col-xl-2 col-lg-12">
-            <label class="small text-muted font-weight-bold d-block mb-1">Comprobante / Búsqueda:</label>
-            <div class="d-flex gap-1">
+            <label class="small text-muted font-weight-bold d-block mb-1">Condición / Comprobante:</label>
+            <div class="d-flex gap-1 mb-1">
+              <select
+                class="custom-select custom-select-sm"
+                [(ngModel)]="condicionPagoFiltro"
+                (change)="currentPage = 1; applyFilters()">
+                <option value="TODOS">Todos (Pago)</option>
+                <option value="CONTADO">Contado</option>
+                <option value="CREDITO">Crédito</option>
+              </select>
               <select 
                 class="custom-select custom-select-sm" 
                 style="width: 100px;" 
@@ -184,13 +192,13 @@
                 <option value="FACTURA">Facturas</option>
                 <option value="TIKET">Tickets</option>
               </select>
-              <input 
-                type="search" 
-                placeholder="Buscar..." 
-                class="form-control form-control-sm" 
-                [(ngModel)]="filterSearch" 
-                (input)="applyFilters()">
             </div>
+            <input 
+              type="search" 
+              placeholder="Buscar..." 
+              class="form-control form-control-sm" 
+              [(ngModel)]="filterSearch" 
+              (input)="applyFilters()">
           </div>
         </div>
       </div>
@@ -244,6 +252,7 @@
                 <th style="width: 110px;">Serie - N°</th>
                 <th>Cliente</th>
                 <th style="width: 130px;">Vendedor</th>
+                <th style="width: 115px;">Pago / Cond.</th>
                 <th class="text-right" style="width: 120px;">Total (S/)</th>
                 <th style="width: 225px;">Acciones</th>
               </tr>
@@ -275,6 +284,15 @@
                       {{ venta.empleado?.persona?.nombre ? (venta.empleado.persona.nombre + ' ' + (venta.empleado.persona.paterno || '')) : 'Caja' }}
                     </small>
                   </td>
+                  <td class="text-center">
+                    <span class="badge" [ngClass]="venta.condicionPago === 'CREDITO' ? 'badge-warning text-dark' : 'badge-success'">
+                      {{ venta.condicionPago || 'CONTADO' }}
+                    </span>
+                    <small class="d-block text-muted">{{ venta.metodoPago || 'EFECTIVO' }}</small>
+                    @if (venta.condicionPago === 'CREDITO' && (venta.saldoPendiente || 0) > 0) {
+                      <small class="d-block text-danger font-weight-bold">Saldo: S/ {{ venta.saldoPendiente | number:'1.2-2' }}</small>
+                    }
+                  </td>
                   <td class="text-right font-weight-bold text-success" style="font-size: 0.95rem;">
                     {{ venta.costoventa | currency:'PEN':'S/ ' }}
                     @if (venta.montoExtornado && venta.montoExtornado > 0) {
@@ -304,7 +322,7 @@
                 </tr>
                 @if (selectedVentaId === venta.idventa) {
                   <tr class="table-light">
-                    <td colspan="8" class="p-3">
+                    <td colspan="9" class="p-3">
                       @if (detallesVenta[venta.idventa!]) {
                         <div class="card shadow-sm border mb-0">
                           <div class="card-header bg-light py-2">
